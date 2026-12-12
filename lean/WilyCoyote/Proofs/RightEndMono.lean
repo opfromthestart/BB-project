@@ -1,4 +1,5 @@
 import WilyCoyote.Targets
+import WilyCoyote.Proofs.ReachableAt
 import WilyCoyote.Proofs.LeftRegionAlternates
 /-!
 # Right-end monotonicity helper
@@ -73,5 +74,17 @@ theorem hi_run_le : ∀ n c p, At n c p → c.hiCell p ≤ (n : Int) := by
           have hb := ih c' p' hk
           have hs := hi_step_le_one c' c p' p h
           omega
+
+theorem hi_run_ge_one : ∀ n c p, At n c p → 1 ≤ n → 1 ≤ c.hiCell p := by
+  intro n c p h hn
+  unfold At at h
+  have hdecomp : 1 + (n - 1) = n := by omega
+  rcases runP_split 1 (n - 1) (init, 0) c p (by rwa [hdecomp]) with ⟨d, q, hd, hrest⟩
+  have hd1 : runP 1 (init, 0) = some (⟨B, [s1], s0, []⟩, 1) := by
+    simp [runP, stepP, coyote, move, init]
+  rw [hd] at hd1
+  cases hd1
+  have hpos2 : 1 ≤ p + c.right.length := right_len_pos_run_at (n - 1) B [s1] s0 [] 1 c p (by omega) hrest
+  simpa [Config.hiCell] using hpos2
 
 end WilyCoyote.Solved
