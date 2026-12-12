@@ -255,4 +255,22 @@ theorem width_ge_of_le_nine : ∀ w n c p, w ≤ 9 → widthThreshold w ≤ n �
   · exact width_ge_eight_at n c p hat (by simpa [widthThreshold] using hn)
   · exact width_ge_nine_at n c p hat (by simpa [widthThreshold] using hn)
 
+def runWidth (k : Nat) : Nat := match runP k (init, 0) with
+  | some (c, _) => c.width
+  | none => 0
+
+theorem width_ge_of_runWidth (k w n : Nat) (c : Config) (p : Int) (hkw : runWidth k = w)
+    (h : At n c p) (hkn : k ≤ n) : w ≤ c.width := by
+  unfold At at h
+  have hdecomp : k + (n - k) = n := by omega
+  rcases runP_split k (n - k) (init, 0) c p (by rwa [hdecomp]) with ⟨d, q, hd, hrest⟩
+  have hwd : runWidth k = d.width := by
+    unfold runWidth
+    rw [hd]
+  have hdw : d.width = w := by
+    rw [← hwd]
+    exact hkw
+  have hge := width_runP_ge (n - k) d q c p hrest
+  omega
+
 end WilyCoyote.Solved
