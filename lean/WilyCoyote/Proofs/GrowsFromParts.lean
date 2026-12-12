@@ -28,7 +28,7 @@ private theorem bind_some_inv {α β : Type} (o : Option α) (f : α → Option 
   | none => cases h
   | some a => exact ⟨a, rfl, by simpa using h⟩
 
-private theorem runP_of_run : ∀ n (c d : Config) (p : Int),
+theorem runP_of_run : ∀ n (c d : Config) (p : Int),
     run coyote n c = some d → ∃ p', runP n (c, p) = some (d, p') := by
   intro n
   induction n with
