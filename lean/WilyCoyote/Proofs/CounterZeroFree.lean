@@ -197,4 +197,47 @@ theorem CounterZeroFree : Targets.CounterZeroFree := by
       rw [hw']
       exact cstep_zero_free v (bvisit_zero_free _ v ih hv)
 
+private theorem dangerStep_s0 : ∀ n : Nat, dangerStep n s0 = 3 := by
+  intro n
+  cases n with
+  | zero => rfl
+  | succ n =>
+      cases n with
+      | zero => rfl
+      | succ n =>
+          cases n with
+          | zero => rfl
+          | succ n => rfl
+
+private theorem foldl_three : ∀ v : List Sym, List.foldl dangerStep 3 v = 3 := by
+  intro v
+  induction v with
+  | nil => rfl
+  | cons a v ih =>
+      cases a <;> simp [dangerStep, ih]
+
+theorem foldl_mem_s0 : ∀ (n : Nat) (w : List Sym), s0 ∈ w → List.foldl dangerStep n w = 3 := by
+  intro n w
+  induction w generalizing n with
+  | nil => intro h; simp at h
+  | cons a t ih =>
+      intro h
+      simp [List.foldl]
+      by_cases ha : a = s0
+      · subst a
+        rw [dangerStep_s0]
+        exact foldl_three t
+      · have ht : s0 ∈ t := by
+          simp at h
+          rcases h with h | h
+          · exact False.elim (ha h.symm)
+          · exact h
+        exact ih (dangerStep n a) ht
+
+theorem not_dangerous_of_mem_s0 : ∀ w : List Sym, s0 ∈ w → ¬ Dangerous w := by
+  intro w hw hd
+  unfold Dangerous dangerRun at hd
+  have h3 := foldl_mem_s0 0 w hw
+  omega
+
 end WilyCoyote.Solved
