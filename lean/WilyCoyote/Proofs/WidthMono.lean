@@ -1,4 +1,5 @@
 import WilyCoyote.Targets
+import WilyCoyote.Proofs.ReachableAt
 import WilyCoyote.Proofs.LeftRegionAlternates
 /-!
 # Width monotonicity helper
@@ -131,5 +132,18 @@ theorem width_runP_le_add : ∀ m c p d q, runP m (c, p) = some (d, q) →
           have hle := ih c p e r hk
           have hstep := width_stepP_le_one e d r q h
           omega
+
+theorem width_ge_three_at : ∀ n c p, At n c p → 3 ≤ n → 3 ≤ c.width := by
+  intro n c p h hn
+  unfold At at h
+  have hdecomp : 3 + (n - 3) = n := by omega
+  rcases runP_split 3 (n - 3) (init, 0) c p (by rwa [hdecomp]) with ⟨d, q, hd, hrest⟩
+  have hd3 : runP 3 (init, 0) = some (⟨A, [], s0, s2 :: s2 :: []⟩, -1) := by
+    simp [runP, stepP, coyote, move, init]
+  rw [hd3] at hd
+  cases hd
+  have hge := width_runP_ge (n - 3) ⟨A, [], s0, s2 :: s2 :: []⟩ (-1) c p hrest
+  simp [Config.width] at hge
+  exact hge
 
 end WilyCoyote.Solved
