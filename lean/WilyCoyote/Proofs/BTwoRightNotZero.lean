@@ -1,5 +1,6 @@
 import WilyCoyote.Targets
 import WilyCoyote.Lemmas
+import WilyCoyote.Proofs.ReachableAt
 import WilyCoyote.Proofs.CRunsShort
 /-!
 # WC-093 `BTwoRightNotZero`
@@ -75,4 +76,17 @@ theorem BTwoRightNotZero : Targets.BTwoRightNotZero := by
     apply hnzero
     simp [ha]
 
+theorem c_entry_head_ne_s0 (n : Nat) (d c : Config) :
+    At n d 0 → At (n + 1) c 1 → c.state = C → d.right ≠ [] → c.head ≠ s0 := by
+  intro hd he hC hdnil hcs0
+  rcases at_predecessor n c 1 he with ⟨d', q, hd', hstep⟩
+  change At n d 0 at hd
+  unfold At at hd'
+  rw [hd] at hd'
+  cases hd'
+  have hp := step_to_C_at_one d c 0 hstep hC rfl
+  have hreach : Reachable d := reachable_of_at n d 0 hd
+  have hdsym : d.rightSym ≠ s0 := BTwoRightNotZero d hreach hp.1 hp.2.1 hdnil
+  have hds0 : d.rightSym = s0 := by rw [← hp.2.2.1, hcs0]
+  exact hdsym hds0
 end WilyCoyote.Solved
