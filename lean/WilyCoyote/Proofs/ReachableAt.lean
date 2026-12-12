@@ -362,6 +362,45 @@ theorem at_add : ∀ (a k : Nat) (c d : Config) (q p : Int),
               cases hp
               exact at_step_forward (a + k) e r d p (ih c e q r hc hmid) hstep
 
+theorem right_len_pos_step (c d : Config) (p q : Int)
+    (h : stepP (c, p) = some (d, q)) (hp : 1 ≤ p + c.right.length) :
+    1 ≤ q + d.right.length := by
+  rcases c with ⟨s, l, x, r⟩
+  rcases d with ⟨s', l', x', r'⟩
+  cases s <;> cases x <;> cases l <;> cases r <;>
+    simp [stepP, coyote, move] at h ⊢
+  all_goals
+    rcases h with ⟨hcfg, hq⟩
+    rcases hcfg with ⟨hs, hl, hx, hr⟩
+    subst s'
+    subst l'
+    subst x'
+    subst r'
+    subst q
+    simp at hp ⊢
+    omega
+
+theorem right_len_pos_run_at : ∀ k q l x r p0 c p, 1 ≤ p0 →
+    runP k (⟨q, l, x, r⟩, p0) = some (c, p) → 1 ≤ p + c.right.length := by
+  intro k
+  induction k with
+  | zero =>
+      intro q l x r p0 c p hp0 h
+      simp [runP] at h
+      rcases h with ⟨rfl, rfl⟩
+      simp
+      omega
+  | succ k ih =>
+      intro q l x r p0 c p hp0 h
+      rw [runP_succ_last] at h
+      cases hk : runP k (⟨q, l, x, r⟩, p0) with
+      | none => simp [hk] at h
+      | some b =>
+          rcases b with ⟨c0, p0'⟩
+          simp only [hk, Option.bind_some] at h
+          have hi := ih q l x r p0 c0 p0' hp0 hk
+          exact right_len_pos_step c0 c p0' p h hi
+
 theorem runP_split : ∀ (a k : Nat) (s0 : Config × Int) (c : Config) (p : Int),
     runP (a + k) s0 = some (c, p) →
     ∃ e q, runP a s0 = some (e, q) ∧ runP k (e, q) = some (c, p) := by
