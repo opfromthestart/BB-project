@@ -87,4 +87,8 @@ theorem hi_run_ge_one : ∀ n c p, At n c p → 1 ≤ n → 1 ≤ c.hiCell p := 
   have hpos2 : 1 ≤ p + c.right.length := right_len_pos_run_at (n - 1) B [s1] s0 [] 1 c p (by omega) hrest
   simpa [Config.hiCell] using hpos2
 
+theorem hi_run_bounds : ∀ n c p, At n c p → 1 ≤ n → 1 ≤ c.hiCell p ∧ c.hiCell p ≤ (n : Int) := by
+  intro n c p h hn
+  exact ⟨hi_run_ge_one n c p h hn, hi_run_le n c p h⟩
+
 end WilyCoyote.Solved
