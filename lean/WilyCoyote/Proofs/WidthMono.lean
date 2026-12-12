@@ -182,4 +182,16 @@ theorem width_ge_six_at : ∀ n c p, At n c p → 17 ≤ n → 6 ≤ c.width := 
   have hge := width_runP_ge (n - 17) ⟨B, s1 :: s2 :: s1 :: [], s1, s2 :: s2 :: []⟩ 1 c p hrest
   exact hge
 
+theorem width_ge_seven_at : ∀ n c p, At n c p → 24 ≤ n → 7 ≤ c.width := by
+  intro n c p h hn
+  unfold At at h
+  have hdecomp : 24 + (n - 24) = n := by omega
+  rcases runP_split 24 (n - 24) (init, 0) c p (by rwa [hdecomp]) with ⟨d, q, hd, hrest⟩
+  have hd24 : runP 24 (init, 0) = some (⟨A, s0 :: s1 :: s1 :: s1 :: s2 :: s1 :: [], s0, []⟩, 4) := by
+    decide
+  rw [hd24] at hd
+  cases hd
+  have hge := width_runP_ge (n - 24) ⟨A, s0 :: s1 :: s1 :: s1 :: s2 :: s1 :: [], s0, []⟩ 4 c p hrest
+  exact hge
+
 end WilyCoyote.Solved
