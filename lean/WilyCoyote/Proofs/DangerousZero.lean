@@ -98,4 +98,32 @@ theorem dangerous_append_s1s1s1_iff (w : List Sym) :
   unfold Dangerous
   rw [dangerRun_append_s1s1s1]
 
+private theorem replicate_add : ∀ (m n : Nat) (a : Sym),
+    List.replicate (m + n) a = List.replicate m a ++ List.replicate n a := by
+  intro m n a
+  induction m with
+  | zero => simp
+  | succ m ih =>
+      rw [show m + 1 + n = m + n + 1 by omega]
+      rw [List.replicate_succ, ih]
+      simp [List.replicate_succ]
+
+theorem dangerRun_append_s1_cycle (w : List Sym) : ∀ k : Nat,
+    dangerRun (w ++ List.replicate (3 * k) s1) = dangerRun w := by
+  intro k
+  induction k with
+  | zero => simp
+  | succ k ih =>
+      rw [Nat.mul_succ]
+      rw [replicate_add]
+      rw [← List.append_assoc]
+      change dangerRun ((w ++ List.replicate (3 * k) s1) ++ [s1, s1, s1]) = dangerRun w
+      rw [dangerRun_append_s1s1s1]
+      exact ih
+
+theorem dangerous_append_s1_cycle_iff (w : List Sym) (k : Nat) :
+    Dangerous (w ++ List.replicate (3 * k) s1) ↔ Dangerous w := by
+  unfold Dangerous
+  rw [dangerRun_append_s1_cycle]
+
 end WilyCoyote.Solved
