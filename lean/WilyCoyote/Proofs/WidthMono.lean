@@ -60,4 +60,39 @@ theorem width_eq_span (c : Config) (p : Int) :
   simp [Config.width, Config.hiCell, lo']
   omega
 
+private theorem width_stepP_ge (c d : Config) (p q : Int)
+    (h : stepP (c, p) = some (d, q)) : c.width ≤ d.width := by
+  rcases c with ⟨s, l, x, r⟩
+  rcases d with ⟨s', l', x', r'⟩
+  cases s <;> cases x <;> cases l <;> cases r <;>
+    simp [stepP, step, coyote, move, Config.width] at h ⊢
+  all_goals
+    rcases h with ⟨hcfg, hpq⟩
+    rcases hcfg with ⟨hs, hl, hx, hr⟩
+    subst s'
+    subst l'
+    subst x'
+    subst r'
+    simp [Config.width]
+    try omega
+
+theorem width_runP_ge : ∀ k c p d q, runP k (c, p) = some (d, q) → c.width ≤ d.width := by
+  intro k
+  induction k with
+  | zero =>
+      intro c p d q h
+      simp [runP] at h
+      rcases h with ⟨rfl, rfl⟩
+      omega
+  | succ k ih =>
+      intro c p d q h
+      rw [runP_succ_last] at h
+      cases hk : runP k (c, p) with
+      | none => simp [hk] at h
+      | some b =>
+          rcases b with ⟨e, r⟩
+          simp only [hk, Option.bind_some] at h
+          have hle := ih c p e r hk
+          exact Nat.le_trans hle (width_stepP_ge e d r q h)
+
 end WilyCoyote.Solved
