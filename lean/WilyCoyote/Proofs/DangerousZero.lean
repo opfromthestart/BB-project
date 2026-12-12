@@ -53,4 +53,49 @@ theorem dangerRun_cons_s2 (w : List Sym) :
     dangerRun (s2 :: w) = List.foldl dangerStep 2 w := by
   rfl
 
+private theorem dangerStep_le_three : ∀ (n : Nat) (x : Sym), n ≤ 3 → dangerStep n x ≤ 3 := by
+  intro n x hn
+  cases n with
+  | zero => cases x <;> simp [dangerStep]
+  | succ n =>
+      cases n with
+      | zero => cases x <;> simp [dangerStep]
+      | succ n =>
+          cases n with
+          | zero => cases x <;> simp [dangerStep]
+          | succ n =>
+              cases n with
+              | zero => cases x <;> simp [dangerStep]
+              | succ n => cases x <;> simp [dangerStep]
+
+private theorem foldl_le_three : ∀ (n : Nat) (w : List Sym), n ≤ 3 → List.foldl dangerStep n w ≤ 3 := by
+  intro n w
+  induction w generalizing n with
+  | nil => intro hn; simpa using hn
+  | cons a t ih =>
+      intro hn
+      simp [List.foldl]
+      exact ih (dangerStep n a) (dangerStep_le_three n a hn)
+
+private theorem dangerRun_le_three : ∀ w : List Sym, dangerRun w ≤ 3 := by
+  intro w
+  unfold dangerRun
+  exact foldl_le_three 0 w (by omega)
+
+private theorem step3 : ∀ n : Nat, n ≤ 3 → List.foldl dangerStep n [s1, s1, s1] = n := by
+  intro n hn
+  have hn' : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega
+  rcases hn' with rfl | rfl | rfl | rfl <;> rfl
+
+theorem dangerRun_append_s1s1s1 (w : List Sym) :
+    dangerRun (w ++ [s1, s1, s1]) = dangerRun w := by
+  unfold dangerRun
+  rw [List.foldl_append]
+  exact step3 _ (dangerRun_le_three w)
+
+theorem dangerous_append_s1s1s1_iff (w : List Sym) :
+    Dangerous (w ++ [s1, s1, s1]) ↔ Dangerous w := by
+  unfold Dangerous
+  rw [dangerRun_append_s1s1s1]
+
 end WilyCoyote.Solved
