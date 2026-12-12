@@ -68,7 +68,7 @@ private theorem dangerStep_le_three : ∀ (n : Nat) (x : Sym), n ≤ 3 → dange
               | zero => cases x <;> simp [dangerStep]
               | succ n => cases x <;> simp [dangerStep]
 
-private theorem foldl_le_three : ∀ (n : Nat) (w : List Sym), n ≤ 3 → List.foldl dangerStep n w ≤ 3 := by
+theorem foldl_le_three : ∀ (n : Nat) (w : List Sym), n ≤ 3 → List.foldl dangerStep n w ≤ 3 := by
   intro n w
   induction w generalizing n with
   | nil => intro hn; simpa using hn
@@ -146,5 +146,22 @@ theorem dangerRun_append_s1_eq_two_iff (w : List Sym) :
   unfold dangerRun at hle
   have hc : List.foldl dangerStep 0 w = 0 ∨ List.foldl dangerStep 0 w = 1 ∨
       List.foldl dangerStep 0 w = 2 ∨ List.foldl dangerStep 0 w = 3 := by omega
+  rcases hc with h | h | h | h <;> simp [dangerStep, h]
+theorem foldl_append_s2_eq_two_iff (n : Nat) (w : List Sym) (hn : n ≤ 3) :
+    List.foldl dangerStep n (w ++ [s2]) = 2 ↔ List.foldl dangerStep n w = 0 := by
+  rw [List.foldl_append]
+  simp
+  have hle := foldl_le_three n w hn
+  have hc : List.foldl dangerStep n w = 0 ∨ List.foldl dangerStep n w = 1 ∨
+      List.foldl dangerStep n w = 2 ∨ List.foldl dangerStep n w = 3 := by omega
+  rcases hc with h | h | h | h <;> simp [dangerStep, h]
+
+theorem foldl_append_s1_eq_two_iff (n : Nat) (w : List Sym) (hn : n ≤ 3) :
+    List.foldl dangerStep n (w ++ [s1]) = 2 ↔ List.foldl dangerStep n w = 1 := by
+  rw [List.foldl_append]
+  simp
+  have hle := foldl_le_three n w hn
+  have hc : List.foldl dangerStep n w = 0 ∨ List.foldl dangerStep n w = 1 ∨
+      List.foldl dangerStep n w = 2 ∨ List.foldl dangerStep n w = 3 := by omega
   rcases hc with h | h | h | h <;> simp [dangerStep, h]
 end WilyCoyote.Solved
