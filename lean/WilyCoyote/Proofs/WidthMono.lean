@@ -95,4 +95,41 @@ theorem width_runP_ge : ∀ k c p d q, runP k (c, p) = some (d, q) → c.width �
           have hle := ih c p e r hk
           exact Nat.le_trans hle (width_stepP_ge e d r q h)
 
+private theorem width_stepP_le_one (c d : Config) (p q : Int)
+    (h : stepP (c, p) = some (d, q)) : d.width ≤ c.width + 1 := by
+  rcases c with ⟨s, l, x, r⟩
+  rcases d with ⟨s', l', x', r'⟩
+  cases s <;> cases x <;> cases l <;> cases r <;>
+    simp [stepP, step, coyote, move, Config.width] at h ⊢
+  all_goals
+    rcases h with ⟨hcfg, hpq⟩
+    rcases hcfg with ⟨hs, hl, hx, hr⟩
+    subst s'
+    subst l'
+    subst x'
+    subst r'
+    simp [Config.width]
+    try omega
+
+theorem width_runP_le_add : ∀ m c p d q, runP m (c, p) = some (d, q) →
+    d.width ≤ c.width + m := by
+  intro m
+  induction m with
+  | zero =>
+      intro c p d q h
+      simp [runP] at h
+      rcases h with ⟨rfl, rfl⟩
+      omega
+  | succ m ih =>
+      intro c p d q h
+      rw [runP_succ_last] at h
+      cases hk : runP m (c, p) with
+      | none => simp [hk] at h
+      | some b =>
+          rcases b with ⟨e, r⟩
+          simp only [hk, Option.bind_some] at h
+          have hle := ih c p e r hk
+          have hstep := width_stepP_le_one e d r q h
+          omega
+
 end WilyCoyote.Solved
