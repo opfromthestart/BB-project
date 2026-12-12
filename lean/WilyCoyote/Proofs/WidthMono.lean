@@ -206,4 +206,39 @@ theorem width_ge_eight_at : ∀ n c p, At n c p → 25 ≤ n → 8 ≤ c.width :
   have hge := width_runP_ge (n - 25) ⟨B, s1 :: s0 :: s1 :: s1 :: s1 :: s2 :: s1 :: [], s0, []⟩ 5 c p hrest
   exact hge
 
+def widthThreshold : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | 2 => 3
+  | 3 => 3
+  | 4 => 6
+  | 5 => 7
+  | 6 => 17
+  | 7 => 24
+  | 8 => 25
+  | _ + 9 => 0
+
+theorem width_ge_of_le_eight : ∀ w n c p, w ≤ 8 → widthThreshold w ≤ n →
+    At n c p → w ≤ c.width := by
+  intro w n c p hw hn hat
+  have hc : w = 0 ∨ w = 1 ∨ w = 2 ∨ w = 3 ∨ w = 4 ∨ w = 5 ∨ w = 6 ∨ w = 7 ∨ w = 8 := by omega
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · omega
+  · have hcfg : runP 1 (init, 0) = some (⟨B, [s1], s0, []⟩, 1) := by decide
+    unfold At at hat
+    have hn1 : 1 ≤ n := by simpa [widthThreshold] using hn
+    have hdecomp : 1 + (n - 1) = n := by omega
+    rcases runP_split 1 (n - 1) (init, 0) c p (by rwa [hdecomp]) with ⟨d, q, hd, hrest⟩
+    rw [hcfg] at hd
+    cases hd
+    have hge := width_runP_ge (n - 1) ⟨B, [s1], s0, []⟩ 1 c p hrest
+    exact Nat.le_trans (by omega : 1 ≤ 2) hge
+  · exact Nat.le_trans (by omega : 2 ≤ 3) (width_ge_three_at n c p hat (by simpa [widthThreshold] using hn))
+  · exact width_ge_three_at n c p hat (by simpa [widthThreshold] using hn)
+  · exact width_ge_four_at n c p hat (by simpa [widthThreshold] using hn)
+  · exact width_ge_five_at n c p hat (by simpa [widthThreshold] using hn)
+  · exact width_ge_six_at n c p hat (by simpa [widthThreshold] using hn)
+  · exact width_ge_seven_at n c p hat (by simpa [widthThreshold] using hn)
+  · exact width_ge_eight_at n c p hat (by simpa [widthThreshold] using hn)
+
 end WilyCoyote.Solved
