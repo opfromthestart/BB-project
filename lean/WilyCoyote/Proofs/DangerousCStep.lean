@@ -20,4 +20,13 @@ theorem kills_cStep_append (a b : Sym) (u s : List Sym) (hk : Kills s) :
   simp [cStep]
   exact kills_prepend (s1 :: flipSym b :: u) s hk
 
+theorem not_dangerous_tick_of_visit_suffix (w' : List Sym) (a b : Sym)
+    (u s : List Sym) (hk : Kills s)
+    (h : ∃ v, v = a :: b :: (u ++ s) ∧ w' = cStep v) : ¬ Dangerous w' := by
+  rcases h with ⟨v, hv, hw'⟩
+  subst v
+  subst w'
+  have hk' := kills_cStep_append a b u s hk
+  simpa using hk' []
+
 end WilyCoyote.Solved
