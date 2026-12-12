@@ -106,4 +106,16 @@ theorem c_entry_right_length (n : Nat) (d c : Config) :
       | nil => contradiction
       | cons y ys => simp
 
+theorem c_entry_head_eq_s1_or_s2 (n : Nat) (d c : Config) :
+    At n d 0 → At (n + 1) c 1 → c.state = C → d.right ≠ [] →
+    c.head = s1 ∨ c.head = s2 := by
+  intro hd he hC hdnil
+  have hne := c_entry_head_ne_s0 n d c hd he hC hdnil
+  rcases c with ⟨cs, cl, cx, cr⟩
+  simp only [Config.head] at hne
+  cases cx with
+  | s0 => exact False.elim (hne rfl)
+  | s1 => exact Or.inl rfl
+  | s2 => exact Or.inr rfl
+
 end WilyCoyote.Solved
