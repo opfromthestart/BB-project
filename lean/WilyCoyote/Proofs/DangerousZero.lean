@@ -77,7 +77,7 @@ private theorem foldl_le_three : ∀ (n : Nat) (w : List Sym), n ≤ 3 → List.
       simp [List.foldl]
       exact ih (dangerStep n a) (dangerStep_le_three n a hn)
 
-private theorem dangerRun_le_three : ∀ w : List Sym, dangerRun w ≤ 3 := by
+theorem dangerRun_le_three : ∀ w : List Sym, dangerRun w ≤ 3 := by
   intro w
   unfold dangerRun
   exact foldl_le_three 0 w (by omega)
@@ -126,4 +126,25 @@ theorem dangerous_append_s1_cycle_iff (w : List Sym) (k : Nat) :
   unfold Dangerous
   rw [dangerRun_append_s1_cycle]
 
+theorem dangerRun_append_s2_eq_two_iff (w : List Sym) :
+    dangerRun (w ++ [s2]) = 2 ↔ dangerRun w = 0 := by
+  unfold dangerRun
+  rw [List.foldl_append]
+  simp
+  have hle := dangerRun_le_three w
+  unfold dangerRun at hle
+  have hc : List.foldl dangerStep 0 w = 0 ∨ List.foldl dangerStep 0 w = 1 ∨
+      List.foldl dangerStep 0 w = 2 ∨ List.foldl dangerStep 0 w = 3 := by omega
+  rcases hc with h | h | h | h <;> simp [dangerStep, h]
+
+theorem dangerRun_append_s1_eq_two_iff (w : List Sym) :
+    dangerRun (w ++ [s1]) = 2 ↔ dangerRun w = 1 := by
+  unfold dangerRun
+  rw [List.foldl_append]
+  simp
+  have hle := dangerRun_le_three w
+  unfold dangerRun at hle
+  have hc : List.foldl dangerStep 0 w = 0 ∨ List.foldl dangerStep 0 w = 1 ∨
+      List.foldl dangerStep 0 w = 2 ∨ List.foldl dangerStep 0 w = 3 := by omega
+  rcases hc with h | h | h | h <;> simp [dangerStep, h]
 end WilyCoyote.Solved
