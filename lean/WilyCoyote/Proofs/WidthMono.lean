@@ -170,4 +170,16 @@ theorem width_ge_five_at : ∀ n c p, At n c p → 7 ≤ n → 5 ≤ c.width := 
   have hge := width_runP_ge (n - 7) ⟨B, s1 :: s2 :: s2 :: s1 :: [], s0, []⟩ 3 c p hrest
   exact hge
 
+theorem width_ge_six_at : ∀ n c p, At n c p → 17 ≤ n → 6 ≤ c.width := by
+  intro n c p h hn
+  unfold At at h
+  have hdecomp : 17 + (n - 17) = n := by omega
+  rcases runP_split 17 (n - 17) (init, 0) c p (by rwa [hdecomp]) with ⟨d, q, hd, hrest⟩
+  have hd17 : runP 17 (init, 0) = some (⟨B, s1 :: s2 :: s1 :: [], s1, s2 :: s2 :: []⟩, 1) := by
+    simp [runP, stepP, coyote, move, init]
+  rw [hd17] at hd
+  cases hd
+  have hge := width_runP_ge (n - 17) ⟨B, s1 :: s2 :: s1 :: [], s1, s2 :: s2 :: []⟩ 1 c p hrest
+  exact hge
+
 end WilyCoyote.Solved
