@@ -164,4 +164,14 @@ theorem foldl_append_s1_eq_two_iff (n : Nat) (w : List Sym) (hn : n ≤ 3) :
   have hc : List.foldl dangerStep n w = 0 ∨ List.foldl dangerStep n w = 1 ∨
       List.foldl dangerStep n w = 2 ∨ List.foldl dangerStep n w = 3 := by omega
   rcases hc with h | h | h | h <;> simp [dangerStep, h]
+theorem foldl_prepend_s1_cycle (n : Nat) (w : List Sym) (hn : n ≤ 3) :
+    List.foldl dangerStep n (s1 :: s1 :: s1 :: w) = List.foldl dangerStep n w := by
+  have hc : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega
+  rcases hc with rfl | rfl | rfl | rfl <;> simp [dangerStep]
+
+theorem dangerous_prepend_s1_cycle_iff (w : List Sym) :
+    Dangerous (s1 :: s1 :: s1 :: w) ↔ Dangerous w := by
+  unfold Dangerous dangerRun
+  rw [foldl_prepend_s1_cycle 0 w (by omega)]
+
 end WilyCoyote.Solved
