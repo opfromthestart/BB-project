@@ -146,4 +146,16 @@ theorem width_ge_three_at : ∀ n c p, At n c p → 3 ≤ n → 3 ≤ c.width :=
   simp [Config.width] at hge
   exact hge
 
+theorem width_ge_four_at : ∀ n c p, At n c p → 6 ≤ n → 4 ≤ c.width := by
+  intro n c p h hn
+  unfold At at h
+  have hdecomp : 6 + (n - 6) = n := by omega
+  rcases runP_split 6 (n - 6) (init, 0) c p (by rwa [hdecomp]) with ⟨d, q, hd, hrest⟩
+  have hd6 : runP 6 (init, 0) = some (⟨A, s2 :: s2 :: s1 :: [], s0, []⟩, 2) := by
+    simp [runP, stepP, coyote, move, init]
+  rw [hd6] at hd
+  cases hd
+  have hge := width_runP_ge (n - 6) ⟨A, s2 :: s2 :: s1 :: [], s0, []⟩ 2 c p hrest
+  exact hge
+
 end WilyCoyote.Solved
