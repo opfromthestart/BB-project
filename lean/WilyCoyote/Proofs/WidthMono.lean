@@ -216,13 +216,26 @@ def widthThreshold : Nat → Nat
   | 6 => 17
   | 7 => 24
   | 8 => 25
-  | _ + 9 => 0
+  | 9 => 30
+  | _ + 10 => 0
 
-theorem width_ge_of_le_eight : ∀ w n c p, w ≤ 8 → widthThreshold w ≤ n →
+theorem width_ge_nine_at : ∀ n c p, At n c p → 30 ≤ n → 9 ≤ c.width := by
+  intro n c p h hn
+  unfold At at h
+  have hdecomp : 30 + (n - 30) = n := by omega
+  rcases runP_split 30 (n - 30) (init, 0) c p (by rwa [hdecomp]) with ⟨d, q, hd, hrest⟩
+  have hd30 : runP 30 (init, 0) = some (⟨A, s2 :: s2 :: s1 :: s1 :: s1 :: s1 :: s2 :: s1 :: [], s0, []⟩, 6) := by
+    decide
+  rw [hd30] at hd
+  cases hd
+  have hge := width_runP_ge (n - 30) ⟨A, s2 :: s2 :: s1 :: s1 :: s1 :: s1 :: s2 :: s1 :: [], s0, []⟩ 6 c p hrest
+  exact hge
+
+theorem width_ge_of_le_nine : ∀ w n c p, w ≤ 9 → widthThreshold w ≤ n →
     At n c p → w ≤ c.width := by
   intro w n c p hw hn hat
-  have hc : w = 0 ∨ w = 1 ∨ w = 2 ∨ w = 3 ∨ w = 4 ∨ w = 5 ∨ w = 6 ∨ w = 7 ∨ w = 8 := by omega
-  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  have hc : w = 0 ∨ w = 1 ∨ w = 2 ∨ w = 3 ∨ w = 4 ∨ w = 5 ∨ w = 6 ∨ w = 7 ∨ w = 8 ∨ w = 9 := by omega
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · omega
   · have hcfg : runP 1 (init, 0) = some (⟨B, [s1], s0, []⟩, 1) := by decide
     unfold At at hat
@@ -240,5 +253,6 @@ theorem width_ge_of_le_eight : ∀ w n c p, w ≤ 8 → widthThreshold w ≤ n �
   · exact width_ge_six_at n c p hat (by simpa [widthThreshold] using hn)
   · exact width_ge_seven_at n c p hat (by simpa [widthThreshold] using hn)
   · exact width_ge_eight_at n c p hat (by simpa [widthThreshold] using hn)
+  · exact width_ge_nine_at n c p hat (by simpa [widthThreshold] using hn)
 
 end WilyCoyote.Solved
