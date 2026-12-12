@@ -158,4 +158,16 @@ theorem width_ge_four_at : ∀ n c p, At n c p → 6 ≤ n → 4 ≤ c.width := 
   have hge := width_runP_ge (n - 6) ⟨A, s2 :: s2 :: s1 :: [], s0, []⟩ 2 c p hrest
   exact hge
 
+theorem width_ge_five_at : ∀ n c p, At n c p → 7 ≤ n → 5 ≤ c.width := by
+  intro n c p h hn
+  unfold At at h
+  have hdecomp : 7 + (n - 7) = n := by omega
+  rcases runP_split 7 (n - 7) (init, 0) c p (by rwa [hdecomp]) with ⟨d, q, hd, hrest⟩
+  have hd7 : runP 7 (init, 0) = some (⟨B, s1 :: s2 :: s2 :: s1 :: [], s0, []⟩, 3) := by
+    simp [runP, stepP, coyote, move, init]
+  rw [hd7] at hd
+  cases hd
+  have hge := width_runP_ge (n - 7) ⟨B, s1 :: s2 :: s2 :: s1 :: [], s0, []⟩ 3 c p hrest
+  exact hge
+
 end WilyCoyote.Solved
