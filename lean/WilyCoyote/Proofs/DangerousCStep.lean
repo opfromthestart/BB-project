@@ -1,5 +1,6 @@
 import WilyCoyote.Targets
 import WilyCoyote.Lemmas
+import WilyCoyote.Proofs.KillingTails
 namespace WilyCoyote.Solved
 open Sym
 
@@ -14,4 +15,9 @@ theorem dangerous_cStep_iff (a b : Sym) (r : List Sym) :
       (b = s2 ∧ List.foldl dangerStep 2 r = 2) := by
   cases b <;> simp [Dangerous, dangerRun, cStep, flipSym, dangerStep,
     foldl_dangerStep_three]
+theorem kills_cStep_append (a b : Sym) (u s : List Sym) (hk : Kills s) :
+    Kills (cStep (a :: b :: (u ++ s))) := by
+  simp [cStep]
+  exact kills_prepend (s1 :: flipSym b :: u) s hk
+
 end WilyCoyote.Solved
