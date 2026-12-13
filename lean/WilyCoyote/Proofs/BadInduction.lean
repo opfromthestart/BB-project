@@ -10097,4 +10097,103 @@ theorem exists_canonical_split_fold_three (A : List Sym)
   exists_canonical_split_fold_three_gen 0 (by decide) A hA
 
 
+
+/-- Ending propagation through the canonical
+ae=3 split equation: if the remaining tail
+`R = post ++ pair ++ t` ends in a good block
+and has length at least five, then after
+removing its first cell `x'`, the remainder
+`t'` still ends in that block. This is the
+length-only step needed before applying the
+suffix-fold engine; it makes no orbit or
+tick assumption. -/
+theorem exists_append_block_of_cons_append_block
+    (post : List Sym) (pair t t' : List Sym) (x' : Sym)
+    (L : List Sym) (hL : L.length = 4)
+    (hR : ∃ u, post ++ (pair ++ t) = u ++ L)
+    (hcons : post ++ (pair ++ t) = x' :: t')
+    (hlen : 5 ≤ (post ++ (pair ++ t)).length) :
+    ∃ u, t' = u ++ L := by
+  obtain ⟨U, hU⟩ := hR
+  have hw : x' :: t' = U ++ L := hcons.symm.trans hU
+  have htlen : 4 ≤ t'.length := by
+    have h := congrArg List.length hcons
+    simp only [List.length_cons] at h
+    omega
+  have h2 : U ++ L = [] ++ (x' :: t') := by
+    rw [← hw]
+    simp
+  rw [List.append_eq_append_iff] at h2
+  rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+  · have hlen : as.length + (x' :: t').length = L.length := by
+      have h := congrArg List.length has
+      simp only [List.length_append] at h
+      omega
+    rw [hL] at hlen
+    cases as with
+    | nil =>
+      simp only [List.nil_append] at has
+      exfalso
+      have hlenbad := congrArg List.length has
+      simp only [List.length_cons] at hlenbad
+      omega
+    | cons c as' =>
+      simp only [List.length_cons] at hlen
+      omega
+  · -- `hbs : x' :: t' = bs ++ L`, with `|t'| ≥ 4`
+    -- and `|L| = 4`; hence `bs` is nonempty and
+    -- dropping the common head gives the result.
+    cases bs with
+    | nil =>
+      simp only [List.nil_append] at hbs
+      exfalso
+      have hlenbad := congrArg List.length hbs
+      simp only [List.length_cons] at hlenbad
+      omega
+    | cons b bs' =>
+      simp only [List.cons_append] at hbs
+      simp only [List.cons.injEq] at hbs
+      exact ⟨bs', hbs.2⟩
+
+/-- Canonical ae=3 suffix discharge in a form
+that does not assume how the canonical split
+was obtained: if the remaining tail ends in
+one of the six good blocks and its mid-fold
+(from the region entry) is `0` or `3`, then
+either its whole fold avoids `2`, or it ends
+in `[s2,s1,s1,s1]` (the exceptional case,
+handled separately by a killing suffix).
+This wraps `ae3_tail_fold_or_mid0`, using
+`List.take_append` to identify the prefix
+before the final block with the supplied
+word `u`. -/
+theorem ae3_region_fold_ne_two_or_exceptional
+    (t' u : List Sym) (entry : Nat)
+    (he : entry ≤ 3)
+    (hulen : ∃ L : List Sym, L.length = 4 ∧
+      t' = u ++ L)
+    (hmid03 : u.foldl dangerStep entry = 0 ∨
+      u.foldl dangerStep entry = 3)
+    (h : (∃ u, t' = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, t' = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, t' = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, t' = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, t' = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, t' = u ++ [s1, s1, s1, s1])) :
+    t'.foldl dangerStep entry ≠ 2 ∨
+      (∃ u, t' = u ++ [s2, s1, s1, s1]) := by
+  obtain ⟨L, hLlen, hL⟩ := hulen
+  have htake : t'.take (t'.length - 4) = u := by
+    rw [hL]
+    have hlen : (u ++ L).length - 4 = u.length := by
+      simp only [List.length_append, hLlen]
+      omega
+    rw [hlen]
+    exact List.take_left
+  have hmid : (t'.take (t'.length - 4)).foldl dangerStep entry = 0 ∨
+      (t'.take (t'.length - 4)).foldl dangerStep entry = 3 := by
+    rwa [htake]
+  exact ae3_tail_fold_or_mid0 t' entry he hmid h
+
+
 end WilyCoyote.Solved
