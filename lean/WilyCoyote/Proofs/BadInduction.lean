@@ -3115,4 +3115,34 @@ theorem death_position_ge_two (w : List Sym)
         simp at h2
 
 
+/-- Death-position bundle from the head invariant and the
+third-from-last invariant (`Inv3`): every deadcopy death in
+`w` is at position `≥ 2` with tail length `≠ 1`. -/
+theorem hdeath_bundle (w : List Sym)
+    (hz : ∀ z ∈ w, z ≠ s0)
+    (hhead : ∃ r, w = s1 :: r)
+    (hinv3 : ∀ (u : List Sym) (a b c : Sym), w = u ++ [a, b, c] →
+      u.foldl dangerStep 0 = 2 → a ≠ s2)
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : w = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3) :
+    2 ≤ p.length ∧ t.length ≠ 1 := by
+  refine ⟨death_position_ge_two w hz hhead p y x t hw hp hd, ?_⟩
+  intro ht1
+  have hz_p : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+    rw [← hw]
+    exact hz
+  obtain ⟨hfold2, hy2⟩ := death_eq_two_s2 p y x t hz_p hp hd
+  subst hy2
+  cases t with
+  | nil => simp at ht1
+  | cons c t1 =>
+    cases t1 with
+    | nil =>
+      have hw3 : w = p ++ [s2, x, c] := hw
+      exact hinv3 p s2 x c hw3 hfold2 rfl
+    | cons c2 t2 => simp at ht1
+
+
 end WilyCoyote.Solved
