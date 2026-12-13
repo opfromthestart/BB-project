@@ -3584,4 +3584,88 @@ theorem notBad_tickWord_of_deadcopy_ae2_iter (n : Nat)
   exact not_badConfig_tickWord_of_deadcopy_ae2 p y x t hz hp hd hp2 hae2
 
 
+/-- Endings induction: assuming non-badness and `Inv3` at
+every iterate, every iterate ends in `[s1,s1]` or `[s2,s2]`. -/
+theorem tickIter_endings_of_notBad_inv3
+    (hBad : ∀ n, ¬ BadConfig (tickIter n))
+    (hInv3 : ∀ (n : Nat) (u : List Sym) (a b c : Sym),
+      tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2) :
+    ∀ n, (∃ u, tickIter n = u ++ [s1, s1]) ∨
+      (∃ u, tickIter n = u ++ [s2, s2]) := by
+  intro n
+  induction n with
+  | zero =>
+    right
+    exact ⟨[s1], rfl⟩
+  | succ n ih =>
+    have hsafe : ∀ k, k ≤ n → ¬ Dangerous (tickIter k) :=
+      fun k hk => (tickIter_safe_of_notBad_le k (fun j _ => hBad j)).2.1
+    have hnd : ¬ Dangerous (tickIter n) := hsafe n (Nat.le_refl n)
+    have hlen3 : 3 ≤ (tickIter n).length := tickIter_length_ge_three n hsafe
+    have hhead : ∃ r, tickIter n = s1 :: r :=
+      (tickIter_safe_of_notBad_le n (fun k _ => hBad k)).2.2.2
+    have hdeath : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+        tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+        dangerStep (p.foldl dangerStep 0) y = 3 →
+        2 ≤ p.length ∧ t.length ≠ 1 :=
+      fun p y x t hw hp hd =>
+        hdeath_bundle (tickIter n) (tickIter_zeroFree n) hhead
+          (hInv3 n) p y x t hw hp hd
+    exact tickWord_endings_step (tickIter n) hnd hlen3 (tickIter_zeroFree n) ih hdeath
+
+/-- The `ae = 3`, `[s2,s2]`-ending deadcopy residue at an
+iterate whose word ends in `[s2,s2]` (tail length `≥ 2`). -/
+theorem notBad_tickWord_of_deadcopy_ae3_iter (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (hend : ∃ u, tickIter n = u ++ [s2, s2])
+    (hInv3n : ∀ (u : List Sym) (a b c : Sym),
+      tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2)
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (ht2 : 2 ≤ t.length)
+    (hae3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hhead : ∃ r, tickIter n = s1 :: r :=
+    (tickIter_safe_of_notBad_le n Hbad).2.2.2
+  have hp2 : 2 ≤ p.length :=
+    death_position_ge_two (tickIter n) (tickIter_zeroFree n) hhead p y x t hw hp hd
+  have hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+    rw [← hw]
+    exact tickIter_zeroFree n
+  -- t = t0 ++ [s2, s2] from the endings of tickIter n
+  have htne : t ≠ [] := by
+    intro hnil
+    rw [hnil] at ht2
+    simp at ht2
+  obtain ⟨t1, d, ht1eq⟩ := exists_append_singleton t htne
+  have ht1ne : t1 ≠ [] := by
+    intro hnil
+    rw [hnil] at ht1eq
+    simp only [List.nil_append] at ht1eq
+    rw [ht1eq] at ht2
+    simp at ht2
+  obtain ⟨t0, c, ht0eq⟩ := exists_append_singleton t1 ht1ne
+  have htform : t = t0 ++ [c, d] := by
+    rw [ht1eq, ht0eq]
+    simp [List.append_assoc]
+  have hdrop_t : (tickIter n).drop ((tickIter n).length - 2) = [c, d] := by
+    have e : tickIter n = (p ++ y :: x :: t0) ++ [c, d] := by
+      rw [hw, htform]
+      simp [List.append_assoc]
+    rw [e]
+    exact drop_last_eq (p ++ y :: x :: t0) [c, d]
+  obtain ⟨u, hu⟩ := hend
+  have hdrop2 : (tickIter n).drop ((tickIter n).length - 2) = [s2, s2] := by
+    rw [hu]
+    exact drop_last_eq u [s2, s2]
+  rw [hdrop2] at hdrop_t
+  simp only [List.cons.injEq] at hdrop_t
+  obtain ⟨rfl, rfl, -⟩ := hdrop_t
+  rw [htform] at hz
+  rw [hw, htform]
+  exact not_badConfig_tickWord_of_deadcopy_ae3_ends22 p y x t0 hz hp hd hp2 hae3
+
+
 end WilyCoyote.Solved
