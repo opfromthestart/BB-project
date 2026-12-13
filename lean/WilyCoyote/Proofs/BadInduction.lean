@@ -1393,4 +1393,87 @@ theorem not_badConfig_tickWord_fp1_nohit_collapsed (x : Sym) (t : List Sym)
     rw [dangerFold_three] at hregsplit
     exact absurd hregsplit (by decide)
 
+/-- Simultaneous-induction skeleton: assuming no-bad up to `n`
+and the deadcopy residue (non-badness of the tick output under
+any deadcopy decomposition of `tickIter n`), the successor is
+not bad. Extending ticks close unconditionally by the round-48
+dispatcher; the deadcopy residue is the interface for the
+pattern dispatch (fp1-long/fp3-long/late-pattern closers and
+the fp1-nohit/fp3-short/small residues). -/
+theorem notBad_succ_of_deadcopy_residue (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (hres : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      ¬ BadConfig (tickWord (tickIter n))) :
+    ¬ BadConfig (tickIter (n + 1)) := by
+  have hsafen := tickIter_safe_of_notBad_le n Hbad
+  obtain ⟨hc, hnd, hne, hhead⟩ := hsafen
+  cases visitAux_length_cases 0 (tickIter n) hne with
+  | inl h1 =>
+    obtain ⟨halive, hfold, -⟩ := h1
+    obtain ⟨p, y, hw⟩ := exists_append_singleton (tickIter n) hne
+    exact not_badConfig_tickIter_succ_of_extending n Hbad
+      ⟨p, y, hw, aliveFrom_of_append_left 0 p [y] (hw ▸ halive),
+       Or.inl (by
+         have h2 : dangerStep (p.foldl dangerStep 0) y = 0 := by
+           have hfa : (p ++ [y]).foldl dangerStep 0 =
+               dangerStep (p.foldl dangerStep 0) y := by
+             rw [List.foldl_append]; rfl
+           rw [← hfa, ← hw]
+           exact hfold
+         exact h2)⟩
+  | inr hrest =>
+    cases hrest with
+    | inl h2 =>
+      obtain ⟨halive, hfold, -⟩ := h2
+      obtain ⟨p, y, hw⟩ := exists_append_singleton (tickIter n) hne
+      exact not_badConfig_tickIter_succ_of_extending n Hbad
+        ⟨p, y, hw, aliveFrom_of_append_left 0 p [y] (hw ▸ halive),
+         Or.inr (Or.inl (by
+           have hfa : (p ++ [y]).foldl dangerStep 0 =
+               dangerStep (p.foldl dangerStep 0) y := by
+             rw [List.foldl_append]; rfl
+           rw [← hfa, ← hw]
+           exact hfold))⟩
+    | inr hrest2 =>
+      cases hrest2 with
+      | inl h3 =>
+        obtain ⟨halive, hfold, -⟩ := h3
+        exact absurd hfold hnd
+      | inr hrest3 =>
+        cases hrest3 with
+        | inl h4 =>
+          obtain ⟨p, y, hw, hp, hd, -⟩ := h4
+          exact not_badConfig_tickIter_succ_of_extending n Hbad
+            ⟨p, y, hw, hp, Or.inr (Or.inr hd)⟩
+        | inr h5 =>
+          obtain ⟨p, y, x, t, hw, hp, hd, -⟩ := h5
+          exact hres p y x t hw hp hd
+
+/-- Bounded induction step: no-bad up to `n` plus the deadcopy
+residue at every `n` gives `∀ n, ¬ BadConfig (tickIter n)`. -/
+theorem notBad_all_of_hbad_step
+    (hstep : ∀ (n : Nat), (∀ k, k ≤ n → ¬ BadConfig (tickIter k)) →
+      ¬ BadConfig (tickIter (n + 1))) :
+    ∀ n, ¬ BadConfig (tickIter n) := by
+  have hbound : ∀ n k, k ≤ n → ¬ BadConfig (tickIter k) := by
+    intro n
+    induction n with
+    | zero =>
+      intro k hk
+      have : k = 0 := by omega
+      subst this
+      exact not_badConfig_start
+    | succ n ih =>
+      intro k hk
+      cases Nat.eq_or_lt_of_le hk with
+      | inl hkk =>
+        subst hkk
+        exact hstep n (fun j hj => ih j hj)
+      | inr hlt =>
+        exact ih k (by omega)
+  intro n
+  exact hbound n n (Nat.le_refl n)
+
 end WilyCoyote.Solved
