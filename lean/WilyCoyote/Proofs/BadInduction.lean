@@ -3426,6 +3426,7 @@ theorem inv3_tickWord_of_deadcopy_tail (p : List Sym) (y x : Sym)
     (hp2 : 2 ≤ p.length)
     (ht3 : 3 ≤ t.length)
     (hT : ∀ (t0 : List Sym) (a b c : Sym), t = t0 ++ [a, b, c] →
+      t0.length + 3 = t.length →
       t0.foldl dangerStep
         ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
           [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
@@ -3547,7 +3548,11 @@ theorem inv3_tickWord_of_deadcopy_tail (p : List Sym) (y x : Sym)
     rw [List.foldl_append] at e
     rw [List.foldl_append]
     exact e
-  exact hT t0 a' b' c' htform hfoldt ha'a.symm
+  have hlen_t0 : t0.length + 3 = t.length := by
+    have hh := congrArg List.length htform
+    simp only [List.length_append, List.length_cons, List.length_nil] at hh
+    omega
+  exact hT t0 a' b' c' htform hlen_t0 hfoldt ha'a.symm
 
 
 /-- Assembly skeleton: if every deadcopy residue at every
@@ -5209,6 +5214,7 @@ theorem inv3_tickWord_step (w : List Sym)
       (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 ≠ 3 →
       ¬ (p = [s1, s1] ∧ x = s1) →
       ∀ (t0 : List Sym) (a b c : Sym), t = t0 ++ [a, b, c] →
+        t0.length + 3 = t.length →
         t0.foldl dangerStep
           ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
             [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
@@ -5375,6 +5381,7 @@ theorem inv3_tickIter_bounded (n : Nat)
       (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 ≠ 3 →
       ¬ (p = [s1, s1] ∧ x = s1) →
       ∀ (t0 : List Sym) (a b c : Sym), t = t0 ++ [a, b, c] →
+        t0.length + 3 = t.length →
         t0.foldl dangerStep
           ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
             [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
@@ -5410,6 +5417,7 @@ theorem inv3_tickIter_bounded (n : Nat)
         (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 ≠ 3 →
         ¬ (p = [s1, s1] ∧ x = s1) →
         ∀ (t0 : List Sym) (a b c : Sym), t = t0 ++ [a, b, c] →
+          t0.length + 3 = t.length →
           t0.foldl dangerStep
             ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
               [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
@@ -5443,6 +5451,7 @@ theorem inv3_all_of_tail_props
       (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 ≠ 3 →
       ¬ (p = [s1, s1] ∧ x = s1) →
       ∀ (t0 : List Sym) (a b c : Sym), t = t0 ++ [a, b, c] →
+        t0.length + 3 = t.length →
         t0.foldl dangerStep
           ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
             [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
@@ -5471,6 +5480,7 @@ theorem counterSafe_of_all_gaps
       (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 ≠ 3 →
       ¬ (p = [s1, s1] ∧ x = s1) →
       ∀ (t0 : List Sym) (a b c : Sym), t = t0 ++ [a, b, c] →
+        t0.length + 3 = t.length →
         t0.foldl dangerStep
           ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
             [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
@@ -5877,6 +5887,7 @@ theorem counterSafe_of_tail_props
       (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 ≠ 3 →
       ¬ (p = [s1, s1] ∧ x = s1) →
       ∀ (t0 : List Sym) (a b c : Sym), t = t0 ++ [a, b, c] →
+        t0.length + 3 = t.length →
         t0.foldl dangerStep
           ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
             [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
