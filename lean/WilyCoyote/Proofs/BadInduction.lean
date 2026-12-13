@@ -10196,4 +10196,34 @@ theorem ae3_region_fold_ne_two_or_exceptional
   exact ae3_tail_fold_or_mid0 t' entry he hmid h
 
 
+
+/-- Mid-fold discharge for the all-ones
+ending at canonical ae=3 splits: if the
+mid-fold state before the final block is
+`3`, then `[s1,s1,s1,s1]` does not fold to
+`2` from it. The orbit census shows this
+mid is always `3` when the ending is
+`[s1,s1,s1,s1]`; the remaining input needed
+orbit-side is that mid characterization. -/
+theorem fold_append_one_one_one_one_ne_two_of_mid3 (u : List Sym) (a : Nat)
+    (hmid : u.foldl dangerStep a = 3) :
+    (u ++ [s1, s1, s1, s1]).foldl dangerStep a ≠ 2 := by
+  rw [List.foldl_append]
+  rw [hmid]
+  decide
+
+/-- The exceptional `[s2,s1,s1,s1]` ending
+does not by itself kill: folding it from
+entry `0` reaches `2` at the last cell.
+This certifies that the exceptional case
+cannot be discharged by the ending alone
+and genuinely needs a killing suffix of the
+whole remaining tail (orbit census: such a
+suffix always exists, minimum length 5). -/
+theorem not_kills_two_one_one_one :
+    ¬ Kills [s2, s1, s1, s1] := by
+  intro hk
+  rw [kills_iff2] at hk
+  exact hk 0 (by omega) (by decide)
+
 end WilyCoyote.Solved
