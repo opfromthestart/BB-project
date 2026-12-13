@@ -5231,4 +5231,90 @@ theorem inv3_all_of_tail_props
     (fun k _ => hsmall k) (fun k _ => hTtail k)
 
 
+/-- Fused final assembly: WC‑112 (`Targets.CounterSafe`)
+from the five remaining orbit properties — the two
+`Inv3` tail properties (`hsmall`, `hTtail`) and the
+three dispatcher gaps (`hAe3`, `hOneOne`, `hFp11`) —
+by a simultaneous induction carrying non-badness up to
+`n` together with `Inv3` at `n`. -/
+theorem counterSafe_of_all_gaps
+    (hsmall : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → t ≠ [] →
+      t.length ≤ 2 →
+      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 = 3 ∨
+        p = [s1, s2, s1])
+    (hTtail : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
+      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 ≠ 3 →
+      ¬ (p = [s1, s1] ∧ x = s1) →
+      ∀ (t0 : List Sym) (a b c : Sym), t = t0 ++ [a, b, c] →
+        t0.foldl dangerStep
+          ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+            [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
+              dangerStep 0) = 2 → a ≠ s2)
+    (hAe3 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3 →
+      ¬ BadConfig (tickWord (tickIter n)))
+    (hOneOne : ∀ (n : Nat) (t : List Sym) (x : Sym),
+      tickIter n = [s1, s1] ++ s2 :: x :: t →
+      ¬ BadConfig (tickWord (tickIter n)))
+    (hFp11 : ∀ (n : Nat) (x : Sym) (t : List Sym),
+      tickIter n = [s1, s2, s1] ++ s2 :: x :: t →
+      ¬ BadConfig (tickWord (tickIter n))) :
+    Targets.CounterSafe := by
+  have key : ∀ n, (∀ k, k ≤ n → ¬ BadConfig (tickIter k)) ∧
+      ∀ (u : List Sym) (a b c : Sym),
+        tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2 := by
+    intro n
+    induction n with
+    | zero =>
+      refine ⟨?_, ?_⟩
+      · intro k hk
+        have hk0 : k = 0 := by omega
+        subst hk0
+        exact not_badConfig_start
+      · intro u a b c hu hf _
+        have hulen : u.length = 0 := by
+          have h1 := congrArg List.length hu
+          have hlen0 : (tickIter 0).length = 3 := rfl
+          simp only [List.length_append, List.length_cons, List.length_nil] at h1
+          omega
+        cases u with
+        | nil =>
+          simp at hf
+        | cons d u1 =>
+          simp at hulen
+    | succ n ih =>
+      obtain ⟨Hn, hInv3n⟩ := ih
+      have hnb : ¬ BadConfig (tickIter (n + 1)) :=
+        notBad_succ_of_deadcopy_residue n Hn
+          (fun p y x t hw hp hd =>
+            hres_dispatcher n Hn hInv3n (hAe3 n) (hOneOne n) (hFp11 n)
+              p y x t hw hp hd)
+      have hsafe : ∀ k, k ≤ n → ¬ Dangerous (tickIter k) :=
+        fun k hk =>
+          (tickIter_safe_of_notBad_le k
+            (fun j hj => Hn j (Nat.le_trans hj hk))).2.1
+      have hnd : ¬ Dangerous (tickIter n) := hsafe n (Nat.le_refl n)
+      have hlen3 : 3 ≤ (tickIter n).length := tickIter_length_ge_three n hsafe
+      have hhead : ∃ r, tickIter n = s1 :: r :=
+        (tickIter_safe_of_notBad_le n Hn).2.2.2
+      have hstep := inv3_tickWord_step (tickIter n) hnd hlen3
+        (tickIter_zeroFree n) hhead (hsmall n) (hTtail n)
+      refine ⟨?_, ?_⟩
+      · intro k hk
+        by_cases hkn : k ≤ n
+        · exact Hn k hkn
+        · have hkn' : k = n + 1 := by omega
+          subst hkn'
+          exact hnb
+      · intro u a b c hu hf ha2
+        exact hstep u a b c hu hf ha2
+  exact counterSafe_of_notBad (fun n => (key n).1 n (Nat.le_refl n))
+
+
 end WilyCoyote.Solved
