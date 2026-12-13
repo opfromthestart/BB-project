@@ -1,6 +1,7 @@
 import WilyCoyote.Proofs.RefinedResidual
 import WilyCoyote.Proofs.Level2Transducer
 import WilyCoyote.Proofs.VisitAuxLengthExact
+import WilyCoyote.Proofs.VisitWordZeroFree
 /-!
 # Simultaneous induction for the no-bad-configuration property
 
@@ -3002,6 +3003,116 @@ theorem tickWord_endings_step (w : List Sym)
           obtain ⟨rfl, rfl, -⟩ := hcd
           rw [hw, htform]
           exact tickWord_ends_of_deadcopy p y x s2 s2 t0 hp hd hp2
+
+
+/-- `cStep` preserves zero-freeness. -/
+theorem cStep_zeroFree (v : List Sym) (hv : ∀ z ∈ v, z ≠ s0) :
+    ∀ z ∈ cStep v, z ≠ s0 := by
+  cases v with
+  | nil =>
+    intro z hzmem
+    simp [cStep] at hzmem
+  | cons a v1 =>
+    cases v1 with
+    | nil =>
+      intro z hzmem
+      exact hv z (by simpa [cStep] using hzmem)
+    | cons b r =>
+      intro z hzmem
+      have hform : cStep (a :: b :: r) = s1 :: flipSym b :: r := rfl
+      rw [hform] at hzmem
+      simp only [List.mem_cons] at hzmem
+      rcases hzmem with rfl | rfl | hzmem
+      · decide
+      · have hb0 : b ≠ s0 := hv b (by simp)
+        cases b with
+        | s0 => exact absurd rfl hb0
+        | s1 => decide
+        | s2 => decide
+      · exact hv z (by simp [hzmem])
+
+/-- Every iterate is zero-free. -/
+theorem tickIter_zeroFree : ∀ n, ∀ z ∈ tickIter n, z ≠ s0 := by
+  intro n
+  induction n with
+  | zero =>
+    intro z hzmem
+    simp [tickIter] at hzmem
+    rcases hzmem with rfl | rfl | rfl <;> decide
+  | succ n ih =>
+    have h1 : ∀ z ∈ visitWord (tickIter n), z ≠ s0 :=
+      VisitWordZeroFree (tickIter n) ih
+    have h2 := cStep_zeroFree (visitWord (tickIter n)) h1
+    intro z hzmem
+    exact h2 z hzmem
+
+/-- Every successor iterate starts with `s1`, given safety
+up to the predecessor. -/
+theorem tickIter_succ_head_s1 (n : Nat)
+    (hsafe : ∀ k, k ≤ n → ¬ Dangerous (tickIter k)) :
+    ∃ r, tickIter (n + 1) = s1 :: r := by
+  have hne : tickIter n ≠ [] := by
+    have h3 := tickIter_length_ge_three n hsafe
+    intro hempty
+    rw [hempty] at h3
+    simp at h3
+  have hfold : (tickIter n).foldl dangerStep 0 ≠ 2 := hsafe n (Nat.le_refl n)
+  exact tickWord_head_s1 (tickIter n) hne hfold
+
+/-- A zero-free word starting with `s1` has no deadcopy death
+at position `< 2`. -/
+theorem death_position_ge_two (w : List Sym)
+    (hz : ∀ z ∈ w, z ≠ s0)
+    (hhead : ∃ r, w = s1 :: r)
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : w = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3) :
+    2 ≤ p.length := by
+  by_cases h2 : 2 ≤ p.length
+  · exact h2
+  · exfalso
+    have hy_mem : y ∈ w := by
+      rw [hw]
+      exact List.mem_append_right p (by simp)
+    have hy0 : y ≠ s0 := hz y hy_mem
+    cases p with
+    | nil =>
+      simp only [List.foldl_nil] at hd
+      cases y with
+      | s0 => exact absurd rfl hy0
+      | s1 => exact absurd hd (by decide)
+      | s2 => exact absurd hd (by decide)
+    | cons c p1 =>
+      cases p1 with
+      | nil =>
+        have hc_mem : c ∈ w := by
+          rw [hw]
+          exact List.mem_append_left _ (by simp)
+        have hc0 : c ≠ s0 := hz c hc_mem
+        have hfold : ([c]).foldl dangerStep 0 = dangerStep 0 c := rfl
+        rw [hfold] at hd
+        cases c with
+        | s0 => exact absurd rfl hc0
+        | s1 =>
+          cases y with
+          | s0 => exact absurd rfl hy0
+          | s1 => exact absurd hd (by decide)
+          | s2 => exact absurd hd (by decide)
+        | s2 =>
+          have hy2 : y = s2 := by
+            cases y with
+            | s0 => exact absurd rfl hy0
+            | s1 => exact absurd hd (by decide)
+            | s2 => rfl
+          subst hy2
+          obtain ⟨r, hr⟩ := hhead
+          have e1 := congrArg List.head? hw
+          have e2 := congrArg List.head? hr
+          rw [hr] at e1
+          simp at e1
+      | cons c2 p2 =>
+        simp at h2
 
 
 end WilyCoyote.Solved
