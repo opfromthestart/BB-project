@@ -1974,4 +1974,114 @@ theorem tickWord_ends_of_deadcopy (p : List Sym) (y x a b : Sym)
       (t0 ++ [a, b])) = _
   simp [List.append_assoc]
 
+/-- `[s2,s1,s1]` kills: its fold function avoids 2. -/
+theorem kills_two_one_one : Kills [s2, s1, s1] := by
+  rw [kills_iff2]
+  intro n hn
+  rcases n with _ | _ | _ | _ | n
+  · decide
+  · decide
+  · decide
+  · decide
+  · omega
+
+/-- Killing suffixes propagate to the left: if `s` kills then
+so does any `u ++ s`. -/
+theorem kills_append_right (s : List Sym) (hs : Kills s) (u : List Sym) :
+    Kills (u ++ s) := by
+  rw [kills_iff2] at hs ⊢
+  intro n hn
+  rw [List.foldl_append]
+  exact hs _ (dangerFold_le_three_from2 u n hn)
+
+/-- Collapsed fp1-nohit condition for tails ending in
+`[s2,s1,s1]`: splits with `|t''| ≥ 3` kill (the suffix ends in
+the killing word `[s2,s1,s1]`); short splits contradict the
+region fold by computation against the `[s1,s1]` ending. -/
+theorem collapsed_ok_of_tail_ends_two_one_one (x : Sym) (t0 : List Sym) :
+    ∀ bs x'' t'',
+      (([s1, flipSym x] ++ (t0 ++ [s2, s1, s1]))) = bs ++ s2 :: x'' :: t'' →
+      (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+      (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+      (∃ u s, Kills s ∧ t'' = u ++ s) := by
+  intro bs x'' t'' hB hfold hreg
+  have hB' : (s1 :: flipSym x :: (t0 ++ [s2, s1, s1])) =
+      bs ++ s2 :: x'' :: t'' := hB
+  have hlenB := congrArg List.length hB'
+  simp only [List.length_append, List.length_cons, List.length_nil] at hlenB
+  by_cases hlen : t''.length ≤ 2
+  · -- short splits: the last two cells of the block are [s1,s1]
+    have hdrop2 : ((bs ++ s2 :: x'' :: t'')).drop
+        ((bs ++ s2 :: x'' :: t'').length - 2) = [s1, s1] := by
+      have h3 : (s1 :: flipSym x :: (t0 ++ [s2, s1, s1])) =
+          (s1 :: flipSym x :: t0 ++ [s2]) ++ [s1, s1] := by
+        simp [List.append_assoc]
+      have h4 : ((s1 :: flipSym x :: (t0 ++ [s2, s1, s1]))).drop
+          (((s1 :: flipSym x :: (t0 ++ [s2, s1, s1]))).length - 2) =
+          [s1, s1] := by
+        rw [h3, List.drop_append_of_le_length (by
+          simp only [List.length_append, List.length_cons, List.length_nil]
+          omega)]
+        have hlen2 : ((s1 :: flipSym x :: t0 ++ [s2]) ++ [s1, s1]).length - 2 =
+            (s1 :: flipSym x :: t0 ++ [s2]).length := by
+          simp only [List.length_append, List.length_cons, List.length_nil]
+          omega
+        rw [hlen2, List.drop_length, List.nil_append]
+      rwa [hB'] at h4
+    have hidx : (bs ++ s2 :: x'' :: t'').length - 2 =
+        bs.length + t''.length := by
+      simp only [List.length_append, List.length_cons, List.length_nil]
+      omega
+    rw [hidx] at hdrop2
+    rw [← List.drop_drop, List.drop_left] at hdrop2
+    cases ht'' : t'' with
+    | nil =>
+      rw [ht''] at hdrop2
+      have hcc : ([s2, x''] : List Sym) = [s1, s1] := hdrop2
+      have hcc2 : s2 = s1 := congrArg List.head! hcc
+      simp at hcc2
+    | cons c1 t1 =>
+      cases t1 with
+      | nil =>
+        rw [ht''] at hdrop2
+        have hcc : ([x'', c1] : List Sym) = [s1, s1] := hdrop2
+        simp only [List.cons.injEq] at hcc
+        obtain ⟨rfl, rfl, -⟩ := hcc
+        rw [ht''] at hreg
+        exact absurd hreg (by decide)
+      | cons c2 t2 =>
+        cases t2 with
+        | nil =>
+          rw [ht''] at hdrop2
+          have hcc : ([c1, c2] : List Sym) = [s1, s1] := hdrop2
+          simp only [List.cons.injEq] at hcc
+          obtain ⟨rfl, rfl, -⟩ := hcc
+          rw [ht''] at hreg
+          cases x'' <;> exact absurd hreg (by decide)
+        | cons c3 t3 =>
+          rw [ht''] at hlen
+          simp at hlen
+  · -- long splits: t'' ends in [s2,s1,s1], hence kills
+    have hdrop : t'' = (t0 ++ [s2, s1, s1]).drop bs.length := by
+      have e1 : ((s1 :: flipSym x :: (t0 ++ [s2, s1, s1]))).drop
+          (bs.length + 2) = t'' := by
+        show (([s1, flipSym x] ++ (t0 ++ [s2, s1, s1]))).drop
+            (bs.length + 2) = t''
+        rw [hB]
+        simp [List.drop_append]
+      have e2 : ((s1 :: flipSym x :: (t0 ++ [s2, s1, s1]))).drop
+          (bs.length + 2) =
+          (t0 ++ [s2, s1, s1]).drop bs.length := by
+        show (([s1, flipSym x] ++ (t0 ++ [s2, s1, s1]))).drop
+            (bs.length + 2) = _
+        rw [List.drop_append]
+        simp
+      rw [← e1, e2]
+    have hkle : bs.length ≤ t0.length := by omega
+    have ht'' : t'' = t0.drop bs.length ++ [s2, s1, s1] := by
+      rw [hdrop, List.drop_append_of_le_length hkle]
+    refine ⟨[], t'', ?_, by simp⟩
+    rw [ht'']
+    exact kills_append_right _ kills_two_one_one _
+
 end WilyCoyote.Solved
