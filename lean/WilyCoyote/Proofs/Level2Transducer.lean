@@ -1859,6 +1859,74 @@ theorem not_badConfig_tickWord_of_extend_fold1_large
     · rw [jRun_idx_init]; omega
   exact not_badConfig_tickWord_of_extend_fold1 p y hz hp hd hhit hmissAdj
 
+/-- If the adjusted endpoint is not 3, no adjusted prefix fold hits
+3: state 3 is absorbing for `dangerStep`. This supplies the adjusted
+miss hypothesis in the fold-0/fold-1 ending predecessors. -/
+theorem adjMiss_of_a2_ne_three (p : List Sym)
+    (ha2 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≠ 3) :
+    ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3 := by
+  intro pre post hpre h3
+  apply ha2
+  rw [jRun_a2]
+  have hfold : (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl
+      dangerStep 0 = 3 := by
+    rw [hpre, List.foldl_append, h3]
+    exact dangerFold_three post
+  exact hfold
+
+/-- Generic death-location closer: if `Tw = A ++ B`, adjusted/live
+prefixes of `A` never fold to 3, and no decomposition of the ending
+block `B` has its next cell step to 3 from the end state of `A`,
+then `Tw` has no bad death decomposition. -/
+theorem not_badConfig_of_adjlive_append_block
+    (A B Tw : List Sym)
+    (hTw : Tw = A ++ B)
+    (hmissA : ∀ pre post, A = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3)
+    (hblock : ∀ bpre y'' x'' t'',
+      B = bpre ++ y'' :: x'' :: t'' →
+      dangerStep (bpre.foldl dangerStep (A.foldl dangerStep 0)) y'' ≠ 3) :
+    ¬ BadConfig Tw := by
+  rintro ⟨p', y', x', t', o1, o2, O', hw', -, hd', -, -, -, -⟩
+  rw [hTw] at hw'
+  have heq : A ++ B = p' ++ (y' :: x' :: t') := hw'
+  rcases (List.append_eq_append_iff.mp heq) with h | h
+  · -- the death prefix p' extends A; the death cell lies in B
+    obtain ⟨bs, hp'eq, hB⟩ := h
+    have hdeath := hblock bs y' x' t' hB
+    have hfold : (p'.foldl dangerStep 0) =
+        bs.foldl dangerStep (A.foldl dangerStep 0) := by
+      rw [hp'eq, List.foldl_append]
+    rw [hfold] at hd'
+    exact hdeath hd'
+  · -- the death prefix lies inside A
+    obtain ⟨bs, hA, hB⟩ := h
+    cases bs with
+    | nil =>
+      simp only [List.append_nil] at hA
+      have hdeath := hblock [] y' x' t' (by
+        have hB' : B = [] ++ y' :: x' :: t' := hB.symm
+        exact hB')
+      rw [hA] at hdeath
+      exact hdeath hd'
+    | cons z bs' =>
+      exfalso
+      have hz' : z = y' := by
+        have e := congrArg List.head? hB
+        simp at e
+        exact e.symm
+      have hmiss := hmissA (p' ++ [z]) bs' (by
+        rw [hA]
+        simp [List.append_assoc])
+      have hfold : ((p' ++ [z]).foldl dangerStep 0) =
+          dangerStep (p'.foldl dangerStep 0) z := by
+        rw [List.foldl_append]
+        simp
+      rw [hfold, hz'] at hmiss
+      exact hmiss hd'
+
 /-- All prefixes of a word, as a list (for finite checks). -/
 def prefixesOf : List Sym → List (List Sym)
   | [] => [[]]
