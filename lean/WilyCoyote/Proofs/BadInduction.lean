@@ -684,4 +684,215 @@ theorem tickIter_ne_one_one_two (n : Nat)
                 | s1 => exact absurd h112 (by decide)
                 | s2 => exact absurd h112 (by decide)
 
+/-- `AliveFrom` is hereditary under prefixes (immediate from the
+definition: every decomposition of the prefix extends to one of
+the whole word). -/
+theorem aliveFrom_of_append_left (a : Nat) (p rest : List Sym)
+    (h : AliveFrom a (p ++ rest)) : AliveFrom a p := by
+  intro u y t huv
+  exact h u y (t ++ rest) (by rw [huv]; simp [List.append_assoc])
+
+set_option maxRecDepth 8192 in
+/-- Filter F_ae1: among reachable joint states, `a = 2 ∧ a2 = 1`
+only occurs at index ≤ 2. -/
+theorem jGood_a2eq1_idx_le_two :
+    jGoodList.all (fun s => !(s.1 == 2 && s.2.2.1 == 1) || s.2.2.2.2.2.2.2.2 ≤ 2) =
+      true := rfl
+
+/-- Adjusted-end-1 exclusion: an alive, zero-free word with fold 2
+and adjusted end 1 has length ≤ 2. -/
+theorem ae1_length_le_two (p : List Sym)
+    (hz : ∀ z ∈ p, z ≠ s0) (hp : AliveFrom 0 p)
+    (hfold : p.foldl dangerStep 0 = 2)
+    (hae : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 1) :
+    p.length ≤ 2 := by
+  have hmem : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p ∈ jGoodList :=
+    jRun_mem _ jGood_init p hz hp
+  have hall := jGood_a2eq1_idx_le_two
+  rw [List.all_eq_true] at hall
+  have h1 := hall _ hmem
+  have ha1 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).1 = 2 := by
+    rw [jRun_fst]
+    exact hfold
+  have hidx : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.2.2 ≤ 2 := by
+    have hb1 : ((jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).1 == 2) = true := by
+      simp [ha1]
+    have hb2 : ((jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 == 1) = true := by
+      simp [hae]
+    rw [hb1, hb2] at h1
+    simp at h1
+    exact h1
+  rw [jRun_idx_init] at hidx
+  omega
+
+/-- Extending step of the ¬Bad induction: if `tickIter n` ends in an
+extending tick (alive through its prefix `p` with last cell `y`,
+ending step 0, 1, or dies at the last cell), then `tickIter (n+1)`
+is not bad, assuming no-bad up to `n`. -/
+theorem not_badConfig_tickIter_succ_of_extending (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (hext : ∃ p y, tickIter n = p ++ [y] ∧ AliveFrom 0 p ∧
+      (dangerStep (p.foldl dangerStep 0) y = 0 ∨
+       dangerStep (p.foldl dangerStep 0) y = 1 ∨
+       dangerStep (p.foldl dangerStep 0) y = 3)) :
+    ¬ BadConfig (tickIter (n + 1)) := by
+  obtain ⟨p, y, hw, hp, hd⟩ := hext
+  have hsafen := tickIter_safe_of_notBad_le n Hbad
+  obtain ⟨hc, hnd, hne, hhead⟩ := hsafen
+  have hz : ∀ z ∈ tickIter n, z ≠ s0 := CounterZeroFree _ hc
+  have hz_p : ∀ z ∈ p, z ≠ s0 := by
+    intro z hzmem
+    apply hz z
+    rw [hw]
+    exact List.mem_append_left [y] hzmem
+  have hy : y ≠ s0 := hz y (by rw [hw]; simp)
+  have hlen3 : 3 ≤ (tickIter n).length :=
+    tickIter_length_ge_three n
+      (fun k hk => (tickIter_safe_of_notBad_le k
+        (fun j hj => Hbad j (Nat.le_trans hj hk))).2.1)
+  have hpne : p ≠ [] := by
+    intro hp0
+    subst hp0
+    simp at hw
+    rw [hw] at hlen3
+    simp at hlen3
+  have h2 : tickIter (n + 1) = tickWord (p ++ [y]) := by rw [← hw]; rfl
+  rw [h2]
+  have hfold2_of_hd3 : dangerStep (p.foldl dangerStep 0) y = 3 →
+      p.foldl dangerStep 0 = 2 ∧ y = s2 := by
+    intro hd3
+    have hle : p.foldl dangerStep 0 ≤ 2 :=
+      fold_le_two_of_alive p 0 (by decide) hp
+    have hdisj : p.foldl dangerStep 0 = 0 ∨ p.foldl dangerStep 0 = 1 ∨
+        p.foldl dangerStep 0 = 2 := by omega
+    rcases hdisj with h | h | h
+    · rw [h] at hd3
+      cases y with
+      | s0 => exact absurd rfl hy
+      | s1 =>
+        have e : dangerStep 0 s1 = 1 := rfl
+        rw [e] at hd3
+        exact absurd hd3 (by decide)
+      | s2 =>
+        have e : dangerStep 0 s2 = 2 := rfl
+        rw [e] at hd3
+        exact absurd hd3 (by decide)
+    · rw [h] at hd3
+      cases y with
+      | s0 => exact absurd rfl hy
+      | s1 =>
+        have e : dangerStep 1 s1 = 2 := rfl
+        rw [e] at hd3
+        exact absurd hd3 (by decide)
+      | s2 =>
+        have e : dangerStep 1 s2 = 1 := rfl
+        rw [e] at hd3
+        exact absurd hd3 (by decide)
+    · refine ⟨h, ?_⟩
+      cases y with
+      | s0 => exact absurd rfl hy
+      | s1 =>
+        have e : dangerStep 2 s1 = 0 := rfl
+        rw [h, e] at hd3
+        exact absurd hd3 (by decide)
+      | s2 => rfl
+  apply not_badConfig_tickWord_of_extending p y hz_p hy hp hpne
+  rcases hd with hd | hd | hd
+  · exact Or.inl hd
+  · exact Or.inr (Or.inl hd)
+  · obtain ⟨hfold2, hy2⟩ := hfold2_of_hd3 hd
+    refine Or.inr (Or.inr ⟨hd, ?_, ?_⟩)
+    · intro hp11
+      exact tickIter_ne_one_one_two n Hbad (by simp [hw, hp11, hy2])
+    · intro hae1
+      have hple2 : p.length ≤ 2 := ae1_length_le_two p hz_p hp hfold2 hae1
+      have hlenw : (tickIter n).length ≤ 3 := by
+        have hh := congrArg List.length hw
+        simp only [List.length_append, List.length_cons,
+          List.length_nil] at hh
+        omega
+      have hlenw3 : (tickIter n).length = 3 := by omega
+      obtain ⟨r, hr⟩ := hhead
+      cases r with
+      | nil =>
+        have hh : (tickIter n).length = 1 := by rw [hr]; rfl
+        omega
+      | cons c2 r1 =>
+        cases r1 with
+        | nil =>
+          have hh : (tickIter n).length = 2 := by rw [hr]; rfl
+          omega
+        | cons c3 r2 =>
+          have hc2 : c2 ≠ s0 := hz c2 (by rw [hr]; simp)
+          have hc3 : c3 ≠ s0 := hz c3 (by rw [hr]; simp)
+          have hval : tickIter n = [s1, c2, c3] := by
+            cases r2 with
+            | nil => rw [hr]
+            | cons c4 r3 =>
+              exfalso
+              have hh := congrArg List.length hr
+              simp only [List.length_cons] at hh
+              omega
+          rw [hval] at hw
+          have hpval : p = [s1, c2] := by
+            have hlenp : p.length = 2 := by
+              have hh := congrArg List.length hw
+              simp only [List.length_append, List.length_cons,
+                List.length_nil] at hh
+              omega
+            cases p with
+            | nil => simp at hlenp
+            | cons d1 p1 =>
+              cases p1 with
+              | nil => simp at hlenp
+              | cons d2 p2 =>
+                cases p2 with
+                | nil =>
+                  have hd1 : d1 = s1 := by
+                    have hh := congrArg List.head? hw
+                    simp at hh
+                    exact hh.symm
+                  have hd2 : d2 = c2 := by
+                    have hh := congrArg List.head?
+                      (congrArg List.tail hw)
+                    simp at hh
+                    exact hh.symm
+                  rw [hd1, hd2]
+                | cons d3 p3 => simp at hlenp
+          cases c2 with
+          | s0 => exact absurd rfl hc2
+          | s1 =>
+            cases c3 with
+            | s0 => exact absurd rfl hc3
+            | s1 =>
+              exfalso
+              have hyv : y = s1 := by
+                rw [hpval] at hw
+                have hh := congrArg List.head?
+                  (congrArg List.tail (congrArg List.tail hw))
+                simp at hh
+                exact hh.symm
+              subst hyv
+              rw [hpval] at hd
+              have e2 : List.foldl dangerStep 0 [s1, s1] = 2 := rfl
+              have e1 : dangerStep 2 s1 = 0 := rfl
+              rw [e2, e1] at hd
+              exact absurd hd (by decide)
+            | s2 =>
+              apply tickIter_ne_one_one_two n Hbad
+              rw [hval]
+          | s2 =>
+            cases c3 with
+            | s0 => exact absurd rfl hc3
+            | s1 =>
+              have e1 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0)
+                  [s1, s2]).2.2.1 = 2 := by decide
+              rw [hpval, e1] at hae1
+              exact absurd hae1 (by decide)
+            | s2 =>
+              have e1 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0)
+                  [s1, s2]).2.2.1 = 2 := by decide
+              rw [hpval, e1] at hae1
+              exact absurd hae1 (by decide)
+
 end WilyCoyote.Solved
