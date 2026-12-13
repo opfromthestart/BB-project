@@ -1084,6 +1084,8 @@ theorem badConfig_fp1_nohit_witness (x : Sym) (t : List Sym)
         [flipSym (scanLast (([s1, s1, s1] ++ bs).foldl dangerStep 0) y''),
          flipSym x''] ++ t'').foldl dangerStep
         (dangerStep 1 (flipSym o2))) = 2 ∧
+      dangerStep (([s1, s1, s1] ++ bs).foldl dangerStep 0) y'' = 3 ∧
+      AliveFrom 0 ([s1, s1, s1] ++ bs) ∧
       (¬ ∃ u s, Kills s ∧ t'' = u ++ s) := by
   obtain ⟨p', y', x', t', o1, o2, O', hw', halive', hd', hO', hmiss', hreg',
     hnokill'⟩ := hbad
@@ -1091,11 +1093,15 @@ theorem badConfig_fp1_nohit_witness (x : Sym) (t : List Sym)
       p' ++ (y' :: x' :: t') := hw'
   rcases (List.append_eq_append_iff.mp heq) with h | h
   · obtain ⟨bs, hp'eq, hB⟩ := h
-    refine ⟨bs, y', x', t', o1, o2, O', hB, ?_, ?_, hnokill'⟩
+    refine ⟨bs, y', x', t', o1, o2, O', hB, ?_, ?_, ?_, ?_, hnokill'⟩
     · rw [← hp'eq]
       exact hO'
     · rw [hp'eq] at hreg'
       exact hreg'
+    · rw [hp'eq] at hd'
+      exact hd'
+    · rw [← hp'eq]
+      exact halive'
   · exfalso
     obtain ⟨bs, hA, hB⟩ := h
     cases bs with
@@ -1161,8 +1167,230 @@ theorem not_badConfig_tickWord_fp1_nohit_of_cond (x : Sym) (t : List Sym)
   intro hbad
   have hshape := tickWord_fp1_nohit_shape x t hx
   rw [hshape] at hbad
-  obtain ⟨bs, y'', x'', t'', o1, o2, O'', hB, hO, hreg, hnokill⟩ :=
+  obtain ⟨bs, y'', x'', t'', o1, o2, O'', hB, hO, hreg, -, -, hnokill⟩ :=
     badConfig_fp1_nohit_witness x t hbad
   exact hnokill (hwit bs y'' x'' t'' o1 o2 O'' hB hO hreg)
+
+/-- Block transducer over the copied block appended to the
+adjusted prefix `[s1, s1, s1]`: `f` is the danger fold of
+`[s1,s1,s1] ++ bs`, `m` is the fold (from state 1) of the witness
+region outputs beyond the first two. -/
+abbrev KState := Nat × Nat
+
+def kStep (st : KState) (c : Sym) : KState :=
+  (dangerStep st.1 c,
+   dangerStep st.2 (flipSym (scanMid st.1 c)))
+
+def kRun (st : KState) (w : List Sym) : KState :=
+  w.foldl kStep st
+
+/-- Reachable block-transducer states during a witness over the
+fp1 no-hit shape (10 states). -/
+def kGoodList : List KState :=
+  [(0, 1), (0, 3), (1, 1), (1, 3), (2, 2), (2, 3), (3, 0), (3, 1), (3, 2),
+   (3, 3)]
+
+theorem kGood_init : ((0, 1) : KState) ∈ kGoodList :=
+  List.mem_cons_self
+
+theorem kStep_mem (st : KState) (hs : st ∈ kGoodList) (c : Sym) :
+    kStep st c ∈ kGoodList := by
+  have hs' : st = (0, 1) ∨ st = (0, 3) ∨ st = (1, 1) ∨ st = (1, 3) ∨
+      st = (2, 2) ∨ st = (2, 3) ∨ st = (3, 0) ∨ st = (3, 1) ∨
+      st = (3, 2) ∨ st = (3, 3) := by
+    simpa [kGoodList] using hs
+  rcases hs' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    cases c <;> decide
+
+/-- Filter: fold state 2 only occurs with mid-state 2 or 3. -/
+theorem kGood_f2 :
+    kGoodList.all (fun st => !(st.1 == 2) || st.2 == 2 || st.2 == 3) =
+      true := rfl
+
+theorem kRun_mem (st : KState) (hs : st ∈ kGoodList) (w : List Sym) :
+    kRun st w ∈ kGoodList := by
+  induction w generalizing st with
+  | nil => exact hs
+  | cons c w ih =>
+    have h1 : kRun st (c :: w) = kRun (kStep st c) w := rfl
+    rw [h1]
+    exact ih _ (kStep_mem st hs c)
+
+theorem kRun_fst (st : KState) (w : List Sym) :
+    (kRun st w).1 = w.foldl dangerStep st.1 := by
+  induction w generalizing st with
+  | nil => rfl
+  | cons c w ih =>
+    have h1 : kRun st (c :: w) = kRun (kStep st c) w := rfl
+    rw [h1, ih]
+    rfl
+
+/-- The emitted cells of the block run are the flipped scan
+outputs of `w` from the fold state. -/
+theorem kRun_snd (st : KState) (w : List Sym) :
+    (kRun st w).2 = ((scanMids st.1 w).map flipSym).foldl dangerStep st.2 := by
+  induction w generalizing st with
+  | nil => rfl
+  | cons c w ih =>
+    have h1 : kRun st (c :: w) = kRun (kStep st c) w := rfl
+    have hscan : scanMids st.1 (c :: w) =
+        scanMid st.1 c :: scanMids (dangerStep st.1 c) w := rfl
+    rw [h1, ih, hscan]
+    rfl
+
+/-- The mid-state after the adjusted prefix `[s1, s1, s1]` is 1
+(fold of the third output `s2` from `da = 1`). -/
+theorem kRun_init_mid :
+    (kRun (0, 1) []).2 = 1 := rfl
+
+/-- Collapsed fp1 no-hit closer: over a zero-free block, a bad
+witness forces the block fold to 2 at the death split with next
+cell `s2` (death step `ds 2 s2 = 3` is the only zero-free death
+at fold 2, and the K-filter gives mid-state 2 there), reducing
+the witness region to a fold from state 2. -/
+theorem not_badConfig_tickWord_fp1_nohit_collapsed (x : Sym) (t : List Sym)
+    (hx : x ≠ s0) (hzt : ∀ z ∈ t, z ≠ s0)
+    (hcond : ∀ bs x'' t'',
+      [s1, flipSym x] ++ t = bs ++ s2 :: x'' :: t'' →
+      (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+      (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+      (∃ u s, Kills s ∧ t'' = u ++ s)) :
+    ¬ BadConfig (tickWord ([s1, s2, s1] ++ s2 :: x :: t)) := by
+  intro hbad
+  have hshape := tickWord_fp1_nohit_shape x t hx
+  rw [hshape] at hbad
+  obtain ⟨bs, y'', x'', t'', o1, o2, O'', hB, hO, hreg, hd3, halive'', hnokill⟩ :=
+    badConfig_fp1_nohit_witness x t hbad
+  -- zero-freeness of bs and cells
+  have hzB : ∀ z ∈ [s1, flipSym x] ++ t, z ≠ s0 := by
+    intro z hzmem
+    simp only [List.mem_append, List.mem_cons, List.mem_singleton,
+      List.not_mem_nil, or_false] at hzmem
+    rcases hzmem with (rfl | rfl) | hz2
+    · simp
+    · cases x with
+      | s0 => exact absurd rfl hx
+      | s1 => decide
+      | s2 => decide
+    · exact hzt z hz2
+  have hz_bs : ∀ z ∈ bs, z ≠ s0 := by
+    intro z hzmem
+    apply hzB z
+    rw [hB]
+    exact List.mem_append_left _ hzmem
+  have hy'' : y'' ≠ s0 := hzB y'' (by
+    rw [hB]
+    exact List.mem_append_right bs (by simp))
+  have hx'' : x'' ≠ s0 := hzB x'' (by
+    rw [hB]
+    exact List.mem_append_right bs (by simp))
+  -- K-state at bs
+  have hkmem : kRun ((0, 1) : KState) bs ∈ kGoodList :=
+    kRun_mem _ kGood_init bs
+  have hfoldadj : ([s1, s1, s1] : List Sym).foldl dangerStep 0 = 0 := rfl
+  have hf : (([s1, s1, s1] ++ bs).foldl dangerStep 0) = (kRun ((0, 1) : KState) bs).1 := by
+    rw [List.foldl_append, hfoldadj]
+    exact (kRun_fst (0, 1) bs).symm
+  have hf2 : (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 := by
+    have hle : (([s1, s1, s1] ++ bs).foldl dangerStep 0) ≤ 2 :=
+      fold_le_two_of_alive _ 0 (by decide) halive''
+    have hdisj : (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 0 ∨
+        (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 1 ∨
+        (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 := by omega
+    rcases hdisj with h | h | h
+    · rw [h] at hd3
+      cases y'' with
+      | s0 => exact absurd rfl hy''
+      | s1 =>
+        have e : dangerStep 0 s1 = 1 := rfl
+        rw [e] at hd3
+        exact absurd hd3 (by decide)
+      | s2 =>
+        have e : dangerStep 0 s2 = 2 := rfl
+        rw [e] at hd3
+        exact absurd hd3 (by decide)
+    · rw [h] at hd3
+      cases y'' with
+      | s0 => exact absurd rfl hy''
+      | s1 =>
+        have e : dangerStep 1 s1 = 2 := rfl
+        rw [e] at hd3
+        exact absurd hd3 (by decide)
+      | s2 =>
+        have e : dangerStep 1 s2 = 1 := rfl
+        rw [e] at hd3
+        exact absurd hd3 (by decide)
+    · exact h
+  have hy2 : y'' = s2 := by
+    rw [hf2] at hd3
+    cases y'' with
+    | s0 => exact absurd rfl hy''
+    | s1 =>
+      have e : dangerStep 2 s1 = 0 := rfl
+      rw [e] at hd3
+      exact absurd hd3 (by decide)
+    | s2 => rfl
+  subst hy2
+  -- outs decomposition via scanMids_append
+  have houtsapp : (scanMids 0 ([s1, s1, s1] ++ bs)).map flipSym =
+      [s2, s1, s2] ++ (scanMids 0 bs).map flipSym := by
+    rw [scanMids_append, List.map_append]
+    have hbase : (scanMids 0 [s1, s1, s1]).map flipSym = [s2, s1, s2] := by
+      decide
+    rw [hbase, hfoldadj]
+  rw [houtsapp] at hO
+  simp only [List.cons_append, List.nil_append, List.cons.injEq] at hO
+  obtain ⟨ho1, ho2, hOeq2⟩ := hO
+  subst ho1
+  subst ho2
+  subst hOeq2
+  -- reg fold splits at O''
+  have hda : dangerStep 1 (flipSym s1) = 1 := by decide
+  rw [hda] at hreg
+  have hmidfold : ((s2 :: (scanMids 0 bs).map flipSym).foldl dangerStep 1) =
+      (kRun ((0, 1) : KState) bs).2 := by
+    have hscan0 : ((scanMids 0 bs).map flipSym).foldl dangerStep 1 =
+        (kRun ((0, 1) : KState) bs).2 :=
+      (kRun_snd ((0, 1) : KState) bs).symm
+    have e1 : dangerStep 1 s2 = 1 := rfl
+    show (s2 :: (scanMids 0 bs).map flipSym).foldl dangerStep 1 = _
+    simp only [List.foldl_cons]
+    rw [e1]
+    exact hscan0
+  have hregsplit : ((([flipSym (scanLast (([s1, s1, s1] ++ bs).foldl dangerStep 0) s2),
+        flipSym x''] ++ t'')).foldl dangerStep (kRun ((0, 1) : KState) bs).2) = 2 := by
+    have h1 := hreg
+    rw [List.append_assoc, List.foldl_append, hmidfold] at h1
+    exact h1
+  have hm23 : (kRun ((0, 1) : KState) bs).2 = 2 ∨
+      (kRun ((0, 1) : KState) bs).2 = 3 := by
+    have hall := kGood_f2
+    rw [List.all_eq_true] at hall
+    have h1 := hall _ hkmem
+    have hf2k : (kRun ((0, 1) : KState) bs).1 = 2 := by rw [← hf]; exact hf2
+    have hb1 : ((kRun ((0, 1) : KState) bs).1 == 2) = true := by simp [hf2k]
+    rw [hb1] at h1
+    simp at h1
+    rcases h1 with h | h
+    · exact Or.inl h
+    · exact Or.inr h
+  rcases hm23 with hm2 | hm3
+  · -- reg from 2 over [s1, flip x''] ++ t'' : apply hcond
+    rw [hm2] at hregsplit
+    have hreg := hregsplit
+    have hscanlast : flipSym (scanLast (([s1, s1, s1] ++ bs).foldl dangerStep 0) s2) =
+        s1 := by
+      rw [hf2]
+      decide
+    rw [hscanlast] at hreg
+    have hreg2 : (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 := by
+      have e : ([s1, flipSym x''] ++ t'') = (s1 :: flipSym x'' :: t'') := rfl
+      rw [← e]
+      exact hreg
+    exact hnokill (hcond bs x'' t'' hB hf2 hreg2)
+  · -- reg from 3 is 3
+    rw [hm3] at hregsplit
+    rw [dangerFold_three] at hregsplit
+    exact absurd hregsplit (by decide)
 
 end WilyCoyote.Solved
