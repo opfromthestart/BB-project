@@ -8604,4 +8604,74 @@ theorem tickIter_last4Good_of_oracles_v2
   exact key k
 
 
+
+/-- Last two cells of a good-block ending:
+if `w = U ++ [g1, g2, g3, g4]` and
+`w = p ++ [y, x]`, then `[y, x] = [g3, g4]`. -/
+theorem last_two_eq_good (w U : List Sym) (g1 g2 g3 g4 : Sym)
+    (p : List Sym) (y x : Sym)
+    (hw : w = U ++ [g1, g2, g3, g4])
+    (hw_eq : w = p ++ [y, x]) :
+    [y, x] = [g3, g4] := by
+  have h2 : U ++ [g1, g2, g3, g4] = p ++ [y, x] := by
+    rw [← hw, ← hw_eq]
+  rw [List.append_eq_append_iff] at h2
+  rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+  · have hlen : as.length + 2 = 4 := by
+      have h := congrArg List.length has
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    obtain ⟨c1, c2, rfl⟩ : ∃ c1 c2, as = [c1, c2] := by
+      cases as with
+      | nil => simp at hlen
+      | cons c1 as' =>
+        cases as' with
+        | nil => simp at hlen
+        | cons c2 as'' =>
+          cases as'' with
+          | nil => exact ⟨c1, c2, rfl⟩
+          | cons c3 as''' => simp at hlen
+    simp only [List.cons_append, List.nil_append] at has
+    exact ((List.cons.inj (List.cons.inj has).2).2).symm
+  · have hlen : bs.length + 4 = 2 := by
+      have h := congrArg List.length hbs
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    omega
+
+/-- Oracle discharge at `|t| = 0`: at a
+deadcopy split with empty tail, the endings
+`[s2, s1, s1, s1]`, `[s1, s2, s1, s1]` and
+`[s1, s1, s1, s1]` are impossible, since the
+death cell `y = s2` would sit in the third
+slot of the block, which is `s1` in all
+three. -/
+theorem not_good_of_tail0 (w : List Sym)
+    (hz : ∀ z ∈ w, z ≠ s0)
+    (p : List Sym) (y x : Sym)
+    (hw_eq : w = p ++ y :: x :: []) (ha : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3) :
+    ¬ (∃ u, w = u ++ [s2, s1, s1, s1]) ∧
+    ¬ (∃ u, w = u ++ [s1, s2, s1, s1]) ∧
+    ¬ (∃ u, w = u ++ [s1, s1, s1, s1]) := by
+  have hz' : ∀ z ∈ p ++ y :: x :: [], z ≠ s0 := by
+    intro c hc
+    rw [← hw_eq] at hc
+    exact hz c hc
+  obtain ⟨-, hy2⟩ := death_eq_two_s2 p y x [] hz' ha hd
+  have hw_eq2 : w = p ++ [y, x] := by
+    rw [hw_eq]
+  have key : ∀ (g1 g2 : Sym), ¬ (∃ u, w = u ++ [g1, g2, s1, s1]) := by
+    intro g1 g2 hG
+    obtain ⟨U, hU⟩ := hG
+    have hlast := last_two_eq_good w U g1 g2 s1 s1 p y x hU hw_eq2
+    have hy1 : y = s1 := by
+      have e := congrArg (fun l : List Sym => l.head?) hlast
+      simp at e
+      exact e ▸ rfl
+    rw [hy2] at hy1
+    exact absurd hy1 (by decide)
+  exact ⟨key s2 s1, key s1 s2, key s1 s1⟩
+
+
 end WilyCoyote.Solved
