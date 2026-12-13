@@ -198,6 +198,54 @@ theorem exists_first_pattern (p : List Sym)
        ((adRun 0 0 pre).1 = 2 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s1)) :=
   exists_first_pattern_aux p 0 0 (by simp) (by simp) hz halive h3
 
+/-- A pattern-free, zero-free, alive, `s1`-headed word of length 4 is
+forced to `[s1, s1, s1, s2]`: the `[s1, s1]` start from
+`pattern_free_prefix_one_one`, the third cell must be `s1` (a second
+`s2` dies from danger state 2), and the fourth must be `s2` (pattern-
+freeness at `(0, 2)`). -/
+theorem pattern_free_prefix_four (w : List Sym)
+    (hw : ∀ z ∈ w, z ≠ s0) (halive : AliveFrom 0 w)
+    (hd : (adRun 0 0 w).2 ≠ 3)
+    (hhead : ∃ r, w = s1 :: r) (hlen : w.length = 4) :
+    w = [s1, s1, s1, s2] := by
+  have hge2 : 2 ≤ w.length := by omega
+  obtain ⟨r, hr⟩ := pattern_free_prefix_one_one w hw halive hd hhead hge2
+  obtain ⟨c2, c3, rfl⟩ : ∃ c2 c3, r = [c2, c3] := by
+    cases r with
+    | nil => simp [hr] at hlen
+    | cons c2 r =>
+      cases r with
+      | nil => simp [hr] at hlen
+      | cons c3 r =>
+        cases r with
+        | nil => exact ⟨c2, c3, rfl⟩
+        | cons c4 r => simp [hr] at hlen
+  have hw' : w = [s1, s1, c2, c3] := hr
+  have hc2 : c2 ≠ s0 := hw c2 (by rw [hw']; simp)
+  have hc3 : c3 ≠ s0 := hw c3 (by rw [hw']; simp)
+  have halive' : AliveFrom 0 [s1, s1, c2, c3] := by rw [← hw']; exact halive
+  have h1 : AliveFrom 1 [s1, c2, c3] :=
+    (aliveFrom_cons_inv 0 s1 [s1, c2, c3] halive').2
+  have h2 : AliveFrom 2 [c2, c3] :=
+    (aliveFrom_cons_inv 1 s1 [c2, c3] h1).2
+  have hstep : dangerStep 2 c2 ≤ 2 := (aliveFrom_cons_inv 2 c2 [c3] h2).1
+  have hc2eq : c2 = s1 := by
+    cases c2 with
+    | s0 => exact absurd rfl hc2
+    | s1 => rfl
+    | s2 => exact absurd hstep (by decide)
+  subst hc2eq
+  have hc3eq : c3 = s2 := by
+    cases c3 with
+    | s0 => exact absurd rfl hc3
+    | s1 =>
+      have h3 : (adRun 0 0 [s1, s1, s1, s1]).2 = 3 := by decide
+      rw [hw'] at hd
+      exact absurd h3 hd
+    | s2 => rfl
+  subst hc3eq
+  exact hr
+
 /-- The orbit induction with the pattern-ful case discharged by the
 first-pattern analysis: even pattern positions are impossible,
 positions ≥ 5 fall to the five-cell lemma, and positions 1 and 3
@@ -220,10 +268,8 @@ theorem tickIter_safe_of_miss
         (pre.foldl dangerStep 1) ≠ 3) →
       ((s1 :: flipSym x :: t).foldl dangerStep 2) ≠ 3 →
       ¬ Dangerous (tickWord (tickIter n)))
-    (Hfree4 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
-      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 →
-      (adRun 0 0 p).2 ≠ 3 → p.length = 4 → False)
+    (Hfree4 : ∀ (n : Nat) (y x : Sym) (t : List Sym),
+      tickIter n = [s1, s1, s1, s2] ++ y :: x :: t → False)
     (Hfree2 : ∀ (n : Nat) (t : List Sym),
       tickIter n = [s1, s1] ++ s2 :: s2 :: t →
       ¬ Dangerous (tickWord (tickIter n)))
@@ -582,9 +628,13 @@ theorem tickIter_safe_of_miss
               have heven := pattern_free_deadcopy_even p y x t hz' halive
                 hdeath hpat hstart
               exact heven.1
-            rw [hw']
             by_cases h4 : p.length = 4
-            · exact absurd h4 (fun h4' => Hfree4 n p y x t hw' halive hdeath hpat h4')
+            · have hp4 : p = [s1, s1, s1, s2] :=
+                pattern_free_prefix_four p
+                  (fun z hzmem => hz' z (by simp [hzmem])) halive hpat hphead h4
+              subst hp4
+              exact absurd (Hfree4 n y x t hw') (by simp)
+            rw [hw']
             · by_cases hge6 : 6 ≤ p.length
               · exact not_dangerous_of_deadcopy_pattern_free p y x t hz'
                   halive hdeath hpat hstart (Or.inl hge6)
@@ -652,10 +702,8 @@ theorem counterSafe_of_miss
         (pre.foldl dangerStep 1) ≠ 3) →
       ((s1 :: flipSym x :: t).foldl dangerStep 2) ≠ 3 →
       ¬ Dangerous (tickWord (tickIter n)))
-    (Hfree4 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
-      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 →
-      (adRun 0 0 p).2 ≠ 3 → p.length = 4 → False)
+    (Hfree4 : ∀ (n : Nat) (y x : Sym) (t : List Sym),
+      tickIter n = [s1, s1, s1, s2] ++ y :: x :: t → False)
     (Hfree2 : ∀ (n : Nat) (t : List Sym),
       tickIter n = [s1, s1] ++ s2 :: s2 :: t →
       ¬ Dangerous (tickWord (tickIter n))) :
