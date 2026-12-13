@@ -6820,19 +6820,16 @@ output ends with `[a, b, c, d]`. -/
 theorem tickWord_ends4_of_deadcopy (p : List Sym) (y x a b c d : Sym)
     (t0 : List Sym)
     (hp : AliveFrom 0 p)
-    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
-    (hp2 : 2 ≤ p.length) :
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3) :
     ∃ u, tickWord (p ++ y :: x :: (t0 ++ [a, b, c, d])) =
       u ++ [a, b, c, d] := by
-  have houts2 : 2 ≤ ((scanMids 0 p).map flipSym).length := by
-    simp only [List.length_map, scanMids_length (a := 0)]
-    exact hp2
   obtain ⟨Q, hQ, -⟩ := cStep_append_tail
     (((scanMids 0 p).map flipSym) ++
       [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++ t0)
     [a, b, c, d]
     (by
-      simp only [List.length_append, List.length_cons, List.length_nil]
+      simp only [List.length_append, List.length_cons, List.length_nil,
+        List.length_map, scanMids_length (a := 0)]
       omega)
   refine ⟨Q, ?_⟩
   unfold tickWord
@@ -7067,5 +7064,161 @@ theorem tickWord_ends4_of_extending_fold0 (p : List Sym) (y : Sym)
   show cStep (o1 :: o2 :: ((O'' ++ [s2, s1]) ++ [s2, s2])) = _
   show s1 :: flipSym o2 :: ((O'' ++ [s2, s1]) ++ [s2, s2]) = _
   simp [List.append_assoc]
+
+/-- If `w` ends with a length-4 block `L` and the
+tail `t` of a decomposition `w = P ++ t` has length
+`≥ 4`, then `t` also ends with `L`. -/
+theorem exists_append_of_append_suffix (w P t L U : List Sym)
+    (hw : w = U ++ L) (hdec : w = P ++ t)
+    (ht : 4 ≤ t.length) (hL : L.length = 4) :
+    ∃ t0, t = t0 ++ L := by
+  have h2 : U ++ L = P ++ t := by rw [← hw, ← hdec]
+  rw [List.append_eq_append_iff] at h2
+  rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+  · have hlen : as.length + t.length = 4 := by
+      have h := congrArg List.length has
+      rw [hL] at h
+      simp only [List.length_append] at h
+      omega
+    cases as with
+    | nil =>
+      simp only [List.nil_append] at has
+      exact ⟨[], has.symm⟩
+    | cons c as' =>
+      simp only [List.length_cons] at hlen
+      omega
+  · exact ⟨bs, hbs⟩
+
+/-- Last-4 step lemma (deadcopy with long tail and
+extending cases): if `w` ends with one of the six
+good blocks, is safe, long, zero-free, has no
+die-at-end split, and every deadcopy tail has
+length `≥ 4`, then `tickWord w` ends with one of
+the six good blocks. -/
+theorem tickWord_last4Good_step (w : List Sym)
+    (hz : ∀ z ∈ w, z ≠ s0)
+    (hnd : ¬ Dangerous w)
+    (hlen : 5 ≤ w.length)
+    (hgood : (∃ u, w = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, w = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, w = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, w = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, w = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, w = u ++ [s1, s1, s1, s1]))
+    (hnoDie : ∀ (p : List Sym) (y : Sym), w = p ++ [y] →
+      dangerStep (p.foldl dangerStep 0) y ≠ 3)
+    (ht4 : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+      w = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → 4 ≤ t.length) :
+    (∃ u, tickWord w = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s1, s1, s1, s1]) := by
+  have hwne : w ≠ [] := by
+    cases w with
+    | nil => simp at hlen
+    | cons c w' => simp
+  rcases visitAux_length_cases 0 w hwne with
+    h0 | h1 | h2 | hdie | hdc
+  · -- extending, fold 0
+    obtain ⟨halive, hfold, -⟩ := h0
+    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
+    have hds : dangerStep (u.foldl dangerStep 0) z = 0 := by
+      have e1 : w.foldl dangerStep 0 =
+          dangerStep (u.foldl dangerStep 0) z := by
+        rw [hu, List.foldl_append]
+        rfl
+      rw [hfold] at e1
+      exact e1.symm
+    have hulen : 4 ≤ u.length := by
+      have h := congrArg List.length hu
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hz' : ∀ c ∈ u ++ [z], c ≠ s0 := by
+      intro c hc
+      rw [← hu] at hc
+      exact hz c hc
+    have halive_u : AliveFrom 0 u :=
+      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold0 u z hz' halive_u hds hulen
+    rw [← hu] at hv
+    exact Or.inr (Or.inl ⟨v, hv⟩)
+  · -- extending, fold 1
+    obtain ⟨halive, hfold, -⟩ := h1
+    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
+    have hds : dangerStep (u.foldl dangerStep 0) z = 1 := by
+      have e1 : w.foldl dangerStep 0 =
+          dangerStep (u.foldl dangerStep 0) z := by
+        rw [hu, List.foldl_append]
+        rfl
+      rw [hfold] at e1
+      exact e1.symm
+    have hulen : 2 ≤ u.length := by
+      have h := congrArg List.length hu
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have halive_u : AliveFrom 0 u :=
+      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold1 u z halive_u hds hulen
+    rw [← hu] at hv
+    exact Or.inl ⟨v, hv⟩
+  · -- fold 2: dangerous, excluded
+    obtain ⟨-, hfold, -⟩ := h2
+    exact absurd hfold hnd
+  · -- die-at-end: excluded by hypothesis
+    obtain ⟨p, y, hw_eq, -, hd3, -⟩ := hdie
+    exact absurd hd3 (hnoDie p y hw_eq)
+  · -- deadcopy with long tail
+    obtain ⟨p, y, x, t, hw_eq, halive, hd3, -⟩ := hdc
+    have htlen : 4 ≤ t.length := ht4 p y x t hw_eq halive hd3
+    have hdec : w = (p ++ [y, x]) ++ t := by
+      rw [hw_eq]
+      simp [List.append_assoc]
+    rcases hgood with ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s1, s1, s2, s2] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s2 s2 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inl ⟨v, hv⟩
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s2, s1, s2, s2] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s2 s2 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inl ⟨v, hv⟩)
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s2, s1, s1, s1] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s1 s1 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s1, s2, s1, s1] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s1 s1 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s1, s2, s2, s2] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s2 s2 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s1, s1, s1, s1] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s1 s1 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+
 
 end WilyCoyote.Solved
