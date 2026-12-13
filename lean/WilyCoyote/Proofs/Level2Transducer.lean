@@ -3979,6 +3979,248 @@ theorem not_badConfig_tw1 :
             | s2 => simp at hw'
           | s2 => simp at hw'
 
+/-- Fold-1 ending, small alive prefix, adjusted end 2: finite
+dispatch on the cells (length ≤ 4).  Every leaf either contradicts
+the ending/adjusted-end hypotheses, contradicts aliveness at the
+death position, or computes to one of the two finite outputs
+`Tw1`/`Tw2`. -/
+theorem not_badConfig_tickWord_of_extend_fold1_small_ae2
+    (p : List Sym) (y : Sym)
+    (hz : ∀ z ∈ p, z ≠ s0) (hy : y ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 1)
+    (hlen : p.length ≤ 4)
+    (hae : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 2) :
+    ¬ BadConfig (tickWord (p ++ [y])) := by
+  cases p with
+  | nil =>
+    cases y with
+    | s0 => exact absurd rfl hy
+    | s1 => exact absurd hae (by decide)
+    | s2 => exact absurd hd (by decide)
+  | cons c1 p1 =>
+    have hc1 : c1 ≠ s0 := hz c1 (by simp)
+    cases c1 with
+    | s0 => exact absurd rfl hc1
+    | s1 =>
+      cases p1 with
+      | nil =>
+        cases y with
+        | s0 => exact absurd rfl hy
+        | s1 => exact absurd hd (by decide)
+        | s2 => exact absurd hae (by decide)
+      | cons c2 p2 =>
+        have hc2 : c2 ≠ s0 := hz c2 (by simp)
+        cases c2 with
+        | s0 => exact absurd rfl hc2
+        | s1 =>
+          cases p2 with
+          | nil =>
+            cases y with
+            | s0 => exact absurd rfl hy
+            | s1 => exact absurd hd (by decide)
+            | s2 => exact absurd hd (by decide)
+          | cons c3 p3 =>
+            have hc3 : c3 ≠ s0 := hz c3 (by simp)
+            cases c3 with
+            | s0 => exact absurd rfl hc3
+            | s1 =>
+              cases p3 with
+              | nil =>
+                cases y with
+                | s0 => exact absurd rfl hy
+                | s1 => exact absurd hae (by decide)
+                | s2 => exact absurd hd (by decide)
+              | cons c4 p4 =>
+                have hc4 : c4 ≠ s0 := hz c4 (by simp)
+                cases c4 with
+                | s0 => exact absurd rfl hc4
+                | s1 =>
+                  cases p4 with
+                  | nil =>
+                    cases y with
+                    | s0 => exact absurd rfl hy
+                    | s1 => exact absurd hae (by decide)
+                    | s2 => exact absurd hae (by decide)
+                  | cons c5 p5 =>
+                    simp only [List.length_cons] at hlen
+                    omega
+                | s2 =>
+                  cases p4 with
+                  | nil =>
+                    cases y with
+                    | s0 => exact absurd rfl hy
+                    | s1 => exact absurd hd (by decide)
+                    | s2 => exact absurd hd (by decide)
+                  | cons c5 p5 =>
+                    simp only [List.length_cons] at hlen
+                    omega
+            | s2 =>
+              have h1 := hp [s1, s1] s2 p3 (by simp)
+              exact absurd h1 (by decide)
+        | s2 =>
+          cases p2 with
+          | nil =>
+            cases y with
+            | s0 => exact absurd rfl hy
+            | s1 => exact absurd hd (by decide)
+            | s2 =>
+              have hTw : tickWord ([s1, s2] ++ [s2]) =
+                  [s1, s1, s2, s1, s1, s2, s2] := by decide
+              rw [hTw]
+              exact not_badConfig_tw1
+          | cons c3 p3 =>
+            have hc3 : c3 ≠ s0 := hz c3 (by simp)
+            cases c3 with
+            | s0 => exact absurd rfl hc3
+            | s1 =>
+              cases p3 with
+              | nil =>
+                cases y with
+                | s0 => exact absurd rfl hy
+                | s1 => exact absurd hd (by decide)
+                | s2 => exact absurd hd (by decide)
+              | cons c4 p4 =>
+                have hc4 : c4 ≠ s0 := hz c4 (by simp)
+                cases c4 with
+                | s0 => exact absurd rfl hc4
+                | s1 =>
+                  cases p4 with
+                  | nil =>
+                    cases y with
+                    | s0 => exact absurd rfl hy
+                    | s1 =>
+                      have hTw : tickWord ([s1, s2, s1, s1] ++ [s1]) =
+                          [s1, s1, s1, s2, s2, s1, s1, s2, s2] := by decide
+                      rw [hTw]
+                      exact not_badConfig_tw2
+                    | s2 => exact absurd hd (by decide)
+                  | cons c5 p5 =>
+                    simp only [List.length_cons] at hlen
+                    omega
+                | s2 =>
+                  have h1 := hp [s1, s2, s1] s2 p4 (by simp)
+                  exact absurd h1 (by decide)
+            | s2 =>
+              cases p3 with
+              | nil =>
+                cases y with
+                | s0 => exact absurd rfl hy
+                | s1 => exact absurd hd (by decide)
+                | s2 => exact absurd hae (by decide)
+              | cons c4 p4 =>
+                have hc4 : c4 ≠ s0 := hz c4 (by simp)
+                cases c4 with
+                | s0 => exact absurd rfl hc4
+                | s1 =>
+                  cases p4 with
+                  | nil =>
+                    cases y with
+                    | s0 => exact absurd rfl hy
+                    | s1 => exact absurd hd (by decide)
+                    | s2 => exact absurd hd (by decide)
+                  | cons c5 p5 =>
+                    simp only [List.length_cons] at hlen
+                    omega
+                | s2 =>
+                  cases p4 with
+                  | nil =>
+                    cases y with
+                    | s0 => exact absurd rfl hy
+                    | s1 => exact absurd hae (by decide)
+                    | s2 => exact absurd hae (by decide)
+                  | cons c5 p5 =>
+                    simp only [List.length_cons] at hlen
+                    omega
+    | s2 =>
+      cases p1 with
+      | nil =>
+        cases y with
+        | s0 => exact absurd rfl hy
+        | s1 => exact absurd hd (by decide)
+        | s2 => exact absurd hd (by decide)
+      | cons c2 p2 =>
+        have hc2 : c2 ≠ s0 := hz c2 (by simp)
+        cases c2 with
+        | s0 => exact absurd rfl hc2
+        | s1 =>
+          cases p2 with
+          | nil =>
+            cases y with
+            | s0 => exact absurd rfl hy
+            | s1 =>
+              have hTw : tickWord ([s2, s1] ++ [s1]) =
+                  [s1, s1, s2, s1, s1, s2, s2] := by decide
+              rw [hTw]
+              exact not_badConfig_tw1
+            | s2 => exact absurd hd (by decide)
+          | cons c3 p3 =>
+            have hc3 : c3 ≠ s0 := hz c3 (by simp)
+            cases c3 with
+            | s0 => exact absurd rfl hc3
+            | s1 =>
+              cases p3 with
+              | nil =>
+                cases y with
+                | s0 => exact absurd rfl hy
+                | s1 => exact absurd hae (by decide)
+                | s2 => exact absurd hae (by decide)
+              | cons c4 p4 =>
+                have hc4 : c4 ≠ s0 := hz c4 (by simp)
+                cases c4 with
+                | s0 => exact absurd rfl hc4
+                | s1 =>
+                  cases p4 with
+                  | nil =>
+                    cases y with
+                    | s0 => exact absurd rfl hy
+                    | s1 => exact absurd hae (by decide)
+                    | s2 => exact absurd hae (by decide)
+                  | cons c5 p5 =>
+                    simp only [List.length_cons] at hlen
+                    omega
+                | s2 =>
+                  cases p4 with
+                  | nil =>
+                    cases y with
+                    | s0 => exact absurd rfl hy
+                    | s1 => exact absurd hae (by decide)
+                    | s2 => exact absurd hae (by decide)
+                  | cons c5 p5 =>
+                    simp only [List.length_cons] at hlen
+                    omega
+            | s2 =>
+              cases p3 with
+              | nil =>
+                cases y with
+                | s0 => exact absurd rfl hy
+                | s1 => exact absurd hae (by decide)
+                | s2 => exact absurd hae (by decide)
+              | cons c4 p4 =>
+                have hc4 : c4 ≠ s0 := hz c4 (by simp)
+                cases c4 with
+                | s0 => exact absurd rfl hc4
+                | s1 =>
+                  cases p4 with
+                  | nil =>
+                    cases y with
+                    | s0 => exact absurd rfl hy
+                    | s1 =>
+                      have hTw : tickWord ([s2, s1, s2, s1] ++ [s1]) =
+                          [s1, s1, s1, s2, s2, s1, s1, s2, s2] := by decide
+                      rw [hTw]
+                      exact not_badConfig_tw2
+                    | s2 => exact absurd hd (by decide)
+                  | cons c5 p5 =>
+                    simp only [List.length_cons] at hlen
+                    omega
+                | s2 =>
+                  have h1 := hp [s2, s1, s2] s2 p4 (by simp)
+                  exact absurd h1 (by decide)
+        | s2 =>
+          have h1 := hp [s2] s2 p2 (by simp)
+          exact absurd h1 (by decide)
+
 end WilyCoyote.Solved
 
 
