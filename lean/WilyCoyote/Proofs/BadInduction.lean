@@ -9683,4 +9683,136 @@ theorem htbad_candidate_witness_succ :
   exact ⟨[s1, s1, s1, s1], by decide⟩
 
 
+
+/-- Window-preservation diagnostic (K=4):
+the chain of bundle words reaches
+`[s1,s2,s1,s2,s2,s1,s1,s1]`, which is
+`BadConfig` via the fp1 shape
+(`w = [s1]`, `y = s2`, `x = s2`,
+`t = [s1,s1,s1]`), so the plain bundle
+is not preserved by ticks in general. -/
+theorem window_chain_bad_witness :
+    BadConfig [s1, s2, s1, s2, s2, s1, s1, s1] := by
+  have h := badConfig_of_fp1 [s1] s2 s2 [s1, s1, s1]
+    (by
+      intro z hzmem
+      simp only [List.mem_append, List.mem_cons, List.mem_singleton] at hzmem
+      cases z with
+      | s0 => rcases hzmem with h | h | h | h | h | h <;> simp at h
+      | s1 => decide
+      | s2 => decide)
+    (by
+      intro u y t h
+      cases u with
+      | nil =>
+        cases y with
+        | s0 => simp at h
+        | s1 =>
+          have h2 : dangerStep 1 s1 ≤ 2 := by decide
+          exact h2
+        | s2 => simp at h
+      | cons c u' =>
+        have e := congrArg List.length h
+        simp only [List.length_append, List.length_cons, List.length_nil] at e
+        omega)
+    (by
+      intro pre post hpre
+      have hL : List.map flipSym (scanMids 1 [s1]) = [s1] := rfl
+      rw [hL] at hpre
+      have hlen := congrArg List.length hpre
+      simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+      cases pre with
+      | nil => simp
+      | cons c pre' =>
+        cases pre' with
+        | nil =>
+          simp only [List.cons_append, List.nil_append, List.cons.injEq] at hpre
+          obtain ⟨rfl, -⟩ := hpre
+          decide
+        | cons c2 pre'' =>
+          exfalso
+          simp only [List.length_cons] at hlen
+          omega)
+    (by decide)
+    (by decide)
+    (by
+      rintro ⟨u, s, hk, hs⟩
+      rw [kills_iff2] at hk
+      have hlen := congrArg List.length hs
+      simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+      cases s with
+      | nil =>
+        have h0 := hk 2 (by omega)
+        simp at h0
+      | cons c s' =>
+        cases s' with
+        | nil =>
+          cases u with
+          | nil => simp at hs
+          | cons u1 u' =>
+            cases u' with
+            | nil =>
+              simp only [List.cons_append, List.nil_append, List.cons.injEq] at hs
+              obtain ⟨-, hc, hcontra⟩ := hs
+              subst hc
+              exact absurd hcontra (by decide)
+            | cons u2 u'' =>
+              exfalso
+              cases u'' with
+              | nil =>
+                simp only [List.cons_append, List.nil_append, List.cons.injEq] at hs
+                obtain ⟨-, -, hc, -⟩ := hs
+                subst hc
+                exact absurd (hk 1 (by omega)) (by decide)
+              | cons u3 u''' =>
+                have h2 : ((u1 :: u2 :: u3 :: u''').length + [c].length) = u'''.length + 4 := rfl
+                rw [h2] at hlen
+                omega
+        | cons c2 s'' =>
+          cases s'' with
+          | nil =>
+            cases u with
+            | nil => simp at hs
+            | cons u1 u' =>
+              cases u' with
+              | nil =>
+                simp only [List.cons_append, List.nil_append, List.cons.injEq] at hs
+                obtain ⟨rfl, rfl, hc2, -⟩ := hs
+                subst hc2
+                have h0 := hk 0 (by omega)
+                exact h0 (by decide)
+              | cons u2 u'' =>
+                exfalso
+                simp only [List.length_cons, List.length_nil] at hlen
+                omega
+          | cons c3 s''' =>
+            cases s''' with
+            | nil =>
+              have hu0 : u = [] := by
+                cases u with
+                | nil => rfl
+                | cons u1 u' =>
+                  exfalso
+                  simp only [List.length_cons, List.length_nil] at hlen
+                  omega
+              subst hu0
+              simp only [List.nil_append, List.cons.injEq] at hs
+              obtain ⟨rfl, rfl, hc3, -⟩ := hs
+              subst hc3
+              have h0 := hk 2 (by omega)
+              exact h0 (by decide)
+            | cons c4 s'''' =>
+              exfalso
+              simp only [List.length_cons, List.length_nil] at hlen
+              omega
+)
+  exact h
+
+/-- The successor of the diagnostic word
+is dangerous (`[s1]^8` folds to 2). -/
+theorem window_chain_next_dangerous :
+    Dangerous [s1, s1, s1, s1, s1, s1, s1, s1] := by
+  show List.foldl dangerStep 0 [s1, s1, s1, s1, s1, s1, s1, s1] = 2
+  rfl
+
 end WilyCoyote.Solved
