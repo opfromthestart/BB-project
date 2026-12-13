@@ -5419,4 +5419,49 @@ theorem notBad_tickWord_of_deadcopy_one_one_x1_iter (n : Nat)
           rw [e5] at hreg'
           exact hregx hreg'
 
+/-- Ae=1 residue at an iterate (`p = [s1,s1]`, `x = s2`)
+whose tail starts with `s2`: `Tw` begins
+`[s1,s2,s1,s1,s2]`; non-badness follows from the
+witness reg/kill disjunction on this concrete head
+form (census: `reg ∈ {0,1,3}`, kill almost always). -/
+theorem notBad_tickWord_of_deadcopy_one_one_x2_iter (n : Nat)
+    (t' : List Sym)
+    (hw : tickIter n = [s1, s1] ++ s2 :: s2 :: (s2 :: t'))
+    (hregk : ∀ (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+      (o1' o2' : Sym) (O'' : List Sym),
+      ([s1, s2, s1, s1, s2] ++ t') = p' ++ y' :: x' :: t'' →
+      AliveFrom 0 p' →
+      dangerStep (p'.foldl dangerStep 0) y' = 3 →
+      (scanMids 0 p').map flipSym = o1' :: o2' :: O'' →
+      ((O'' ++ [flipSym (scanLast (p'.foldl dangerStep 0) y'),
+        flipSym x'] ++ t'').foldl dangerStep
+          (dangerStep 1 (flipSym o2'))) ≠ 2 ∨
+        ∃ u s, Kills s ∧ t'' = u ++ s) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hTw : tickWord (tickIter n) = [s1, s2, s1, s1, s2] ++ t' := by
+    rw [hw]
+    have e : (scanMids 0 [s1, s1]).map flipSym = [s2, s1] := by decide
+    have hfold : ([s1, s1]).foldl dangerStep 0 = 2 := by decide
+    unfold tickWord
+    rw [show visitWord ([s1, s1] ++ s2 :: s2 :: (s2 :: t')) =
+        visitAux 0 ([s1, s1] ++ s2 :: s2 :: (s2 :: t')) from rfl,
+      visitAux_deadcopy_shape 0 [s1, s1] s2 s2 (s2 :: t')
+        aliveFrom_one_one (by decide), e]
+    show cStep (s2 :: s1 :: ([flipSym (scanLast (([s1, s1]).foldl dangerStep 0) s2),
+      flipSym s2] ++ s2 :: t')) = _
+    rw [hfold]
+    show cStep (s2 :: s1 :: ([flipSym (scanLast 2 s2), flipSym s2] ++ s2 :: t')) = _
+    show s1 :: flipSym s1 :: ([flipSym (scanLast 2 s2), flipSym s2] ++ s2 :: t') = _
+    have e2 : flipSym (scanLast 2 s2) = s1 := rfl
+    have e3 : flipSym s1 = s2 := rfl
+    have e4 : flipSym s2 = s1 := rfl
+    rw [e2, e3, e4]
+    simp
+  rw [hTw]
+  rintro ⟨p', y', x', t'', o1', o2', O'', hw', hal', hd', houts', -, hreg', hnok⟩
+  rcases hregk p' y' x' t'' o1' o2' O'' hw' hal' hd' houts' with h1 | h2
+  · exact h1 hreg'
+  · exact hnok h2
+
+
 end WilyCoyote.Solved
