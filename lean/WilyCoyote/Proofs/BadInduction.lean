@@ -10226,4 +10226,84 @@ theorem not_kills_two_one_one_one :
   rw [kills_iff2] at hk
   exact hk 0 (by omega) (by decide)
 
+/-- Entry state into the canonical ae=3
+region tail: `dangerStep 1 (flipSym o2)` is
+`1` when `o2 = s1` and `2` when `o2 = s2`
+(the remaining `o2 = s0` case gives `3`).
+At canonical splits `o2 ∈ {s1, s2}`, so the
+entry is in `{1, 2}`. -/
+theorem dangerStep_one_flip_cases (o2 : Sym) :
+    (o2 = s1 ∧ dangerStep 1 (flipSym o2) = 1) ∨
+      (o2 = s2 ∧ dangerStep 1 (flipSym o2) = 2) ∨
+      (o2 = s0 ∧ dangerStep 1 (flipSym o2) = 3) := by
+  cases o2 with
+  | s0 => exact Or.inr (Or.inr ⟨rfl, by decide⟩)
+  | s1 => exact Or.inl ⟨rfl, by decide⟩
+  | s2 => exact Or.inr (Or.inl ⟨rfl, by decide⟩)
+
+/-- The pair cell at a canonical ae=3 split:
+the death forces `fold pre = 2` and
+`z = s2` (`death_eq_two_s2` applied to the
+pre-split read as a death), and then
+`flipSym (scanLast 2 s2) = s1`. -/
+theorem flip_scanLast_two_s2 : flipSym (scanLast 2 s2) = s1 := rfl
+
+/-- Entry into `t'` at a canonical ae=3
+split, `fOp ∈ {1, 3}` case: folding
+`[s1, flipSym x']` from `fOp ∈ {1, 3}` lands
+in `{0, 3}` (from `1`: `x' = s1 ↦ 3`,
+`x' = s2 ↦ 0`; from `3` it stays `3`). This
+is the entryp ∈ `{0,3}` half of the `hreg3`
+discharge once `fOp ≠ 2` is supplied. -/
+theorem entryp_mem_zero_three_of_fOp13 (O' : List Sym) (o2 x' : Sym)
+    (t' : List Sym)
+    (hregfold : ((O' ++ [s1, flipSym x'] ++ t').foldl dangerStep
+        (dangerStep 1 (flipSym o2))) =
+      t'.foldl dangerStep
+        ((O' ++ [s1, flipSym x']).foldl dangerStep
+          (dangerStep 1 (flipSym o2))))
+    (hfOp : O'.foldl dangerStep (dangerStep 1 (flipSym o2)) = 1 ∨
+      O'.foldl dangerStep (dangerStep 1 (flipSym o2)) = 3) :
+    (O' ++ [s1, flipSym x']).foldl dangerStep
+        (dangerStep 1 (flipSym o2)) = 0 ∨
+      (O' ++ [s1, flipSym x']).foldl dangerStep
+        (dangerStep 1 (flipSym o2)) = 3 := by
+  rw [List.foldl_append]
+  rcases hfOp with hf | hf
+  · rw [hf]
+    cases x' with
+    | s0 =>
+      right
+      decide
+    | s1 =>
+      right
+      decide
+    | s2 =>
+      left
+      decide
+  · rw [hf]
+    right
+    cases x' with
+    | s0 => decide
+    | s1 => decide
+    | s2 => decide
+
+/-- First output at a pattern-free split
+prefix starting `[s1, s1]`: scanning from
+state `0`, the first two outputs are
+`[s2, o2]` with `o2 = flipSym (scanMid 1 s1)
+= s1`. In particular `o1 = s2` at every
+orbit canonical split (pattern-free prefix
+or pattern-ful prefix both start `[s1, _]`
+with a `s1`-scan output `s2`). -/
+theorem scanMids_map_one_one_cases (r : List Sym) :
+    (scanMids 0 (s1 :: s1 :: r)).map flipSym =
+      s2 :: s1 :: (scanMids (dangerStep (dangerStep 0 s1) s1) r).map flipSym := by
+  rfl
+
+/-- The second output in the `[s1, s1]`
+prefix case is `s2` flipped, i.e. `s1`:
+`flipSym (scanMid 1 s1) = s1`. -/
+theorem flip_scanMid_one_s1 : flipSym (scanMid 1 s1) = s1 := rfl
+
 end WilyCoyote.Solved
