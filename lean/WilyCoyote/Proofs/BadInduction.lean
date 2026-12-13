@@ -6843,4 +6843,27 @@ theorem tickWord_ends4_of_deadcopy (p : List Sym) (y x a b c d : Sym)
   simp [List.append_assoc]
 
 
+/-- Extending fold-1 ticks end with `[s1, s1, s2, s2]`:
+the visit ending block `[s2, s1, s1, s2, s2]` survives
+the `cStep` head rewrite. -/
+theorem tickWord_ends4_of_extending_fold1 (p : List Sym) (y : Sym)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 1)
+    (hp2 : 2 ≤ p.length) :
+    ∃ u, tickWord (p ++ [y]) = u ++ [s1, s1, s2, s2] := by
+  have houts2 : 2 ≤ ((scanMids 0 p).map flipSym).length := by
+    simp only [List.length_map, scanMids_length (a := 0)]
+    exact hp2
+  obtain ⟨Q, hQ, -⟩ := cStep_append_tail
+    (((scanMids 0 p).map flipSym) ++ [s2]) [s1, s1, s2, s2]
+    (by
+      simp only [List.length_append, List.length_cons, List.length_nil]
+      omega)
+  refine ⟨Q, ?_⟩
+  unfold tickWord
+  rw [visitWord_append_single_fold1 p y hp hd, ← hQ]
+  congr 1
+  simp [List.append_assoc]
+
+
 end WilyCoyote.Solved
