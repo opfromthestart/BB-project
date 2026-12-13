@@ -4173,7 +4173,6 @@ branches are isolated as hypotheses `hAe3` (ae=3 rest),
 (ae=0, `p=[s1,s2,s1]`, `[s1,s1]`-ending tails). -/
 theorem hres_dispatcher (n : Nat)
     (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
-    (hend22 : ∃ u, tickIter n = u ++ [s2, s2])
     (hInv3n : ∀ (u : List Sym) (a b c : Sym),
       tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2)
     (hAe3 : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
@@ -4256,6 +4255,84 @@ theorem hres_dispatcher (n : Nat)
       · exact notBad_tickWord_of_deadcopy_ae3_iter n Hbad h22 hInv3n p y x t hw hp hd ht2 hae
       · exact hAe3 p y x t hw hp hd hae
     · exact hAe3 p y x t hw hp hd hae
+
+
+/-- Bounded endings induction: from non-badness and `Inv3`
+up to `n`, the endings at `n`. -/
+theorem tickIter_endings_bounded (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (hInv3 : ∀ (k : Nat), k ≤ n → ∀ (u : List Sym) (a b c : Sym),
+      tickIter k = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2) :
+    (∃ u, tickIter n = u ++ [s1, s1]) ∨
+      (∃ u, tickIter n = u ++ [s2, s2]) := by
+  induction n with
+  | zero =>
+    right
+    exact ⟨[s1], rfl⟩
+  | succ n ih =>
+    have Hbadn : ∀ k, k ≤ n → ¬ BadConfig (tickIter k) :=
+      fun k hk => Hbad k (Nat.le_succ_of_le hk)
+    have hInv3n : ∀ (k : Nat), k ≤ n → ∀ (u : List Sym) (a b c : Sym),
+        tickIter k = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2 :=
+      fun k hk => hInv3 k (Nat.le_succ_of_le hk)
+    have ih' := ih Hbadn hInv3n
+    have hsafe : ∀ k, k ≤ n → ¬ Dangerous (tickIter k) :=
+      fun k hk => (tickIter_safe_of_notBad_le k (fun j hj => Hbadn j (Nat.le_trans hj hk))).2.1
+    have hnd : ¬ Dangerous (tickIter n) := hsafe n (Nat.le_refl n)
+    have hlen3 : 3 ≤ (tickIter n).length := tickIter_length_ge_three n hsafe
+    have hhead : ∃ r, tickIter n = s1 :: r :=
+      (tickIter_safe_of_notBad_le n Hbadn).2.2.2
+    have hendn := hInv3n n (Nat.le_refl n)
+    have hdeath : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+        tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+        dangerStep (p.foldl dangerStep 0) y = 3 →
+        2 ≤ p.length ∧ t.length ≠ 1 :=
+      fun p y x t hw hp hd =>
+        hdeath_bundle (tickIter n) (tickIter_zeroFree n) hhead
+          hendn p y x t hw hp hd
+    exact tickWord_endings_step (tickIter n) hnd hlen3 (tickIter_zeroFree n) ih' hdeath
+
+/-- Final assembly: from `Inv3` at all iterates and the
+three remaining gap properties (ae=3 rest, ae=1 at
+`[s1,s1]`, fp1nohit `[s1,s1]` tails), every iterate is
+non-bad. -/
+theorem notBad_all_of_gaps_and_inv3
+    (hInv3 : ∀ (n : Nat) (u : List Sym) (a b c : Sym),
+      tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2)
+    (hAe3 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3 →
+      ¬ BadConfig (tickWord (tickIter n)))
+    (hOneOne : ∀ (n : Nat) (t : List Sym) (x : Sym),
+      tickIter n = [s1, s1] ++ s2 :: x :: t →
+      ¬ BadConfig (tickWord (tickIter n)))
+    (hFp11 : ∀ (n : Nat) (x : Sym) (t : List Sym),
+      tickIter n = [s1, s2, s1] ++ s2 :: x :: t →
+      ¬ BadConfig (tickWord (tickIter n))) :
+    ∀ n, ¬ BadConfig (tickIter n) := by
+  apply notBad_all_of_hres
+  intro n Hn p y x t hw hp hd
+  exact hres_dispatcher n Hn (hInv3 n) (hAe3 n) (hOneOne n) (hFp11 n) p y x t hw hp hd
+
+/-- WC-112 assembly: `CounterSafe` from `Inv3` at all
+iterates plus the three gap properties. -/
+theorem counterSafe_of_gaps_and_inv3
+    (hInv3 : ∀ (n : Nat) (u : List Sym) (a b c : Sym),
+      tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2)
+    (hAe3 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3 →
+      ¬ BadConfig (tickWord (tickIter n)))
+    (hOneOne : ∀ (n : Nat) (t : List Sym) (x : Sym),
+      tickIter n = [s1, s1] ++ s2 :: x :: t →
+      ¬ BadConfig (tickWord (tickIter n)))
+    (hFp11 : ∀ (n : Nat) (x : Sym) (t : List Sym),
+      tickIter n = [s1, s2, s1] ++ s2 :: x :: t →
+      ¬ BadConfig (tickWord (tickIter n))) :
+    Targets.CounterSafe :=
+  counterSafe_of_notBad (notBad_all_of_gaps_and_inv3 hInv3 hAe3 hOneOne hFp11)
 
 
 end WilyCoyote.Solved
