@@ -1476,4 +1476,84 @@ theorem notBad_all_of_hbad_step
   intro n
   exact hbound n n (Nat.le_refl n)
 
+/-- Free4 deadcopy closer, adjusted-end-2 case: a deadcopy tick
+whose alive prefix `p` has folding death (fold 2, death cell)
+and adjusted end 2 has a J-hit (filter F2: `a = 2`, `a2 = 2`,
+`ph = 2`), hence a non-bad output. -/
+theorem not_badConfig_tickWord_of_deadcopy_ae2
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length)
+    (hae2 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 2) :
+    ¬ BadConfig (tickWord (p ++ y :: x :: t)) := by
+  have hz_p : ∀ z ∈ p, z ≠ s0 :=
+    fun z hzmem => hz z (List.mem_append_left _ hzmem)
+  obtain ⟨hfold2, hy2⟩ := death_eq_two_s2 p y x t hz hp hd
+  subst hy2
+  -- hit via F2
+  have hmem : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p ∈ jGoodList :=
+    jRun_mem _ jGood_init p hz_p hp
+  have ha : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).1 = 2 := by
+    rw [jRun_fst]
+    exact hfold2
+  have hph : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.1 = 2 := by
+    rw [jRun_ph_init]
+    omega
+  have hhit : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.1 = true :=
+    jHit_of_fst_eq_two_snd_eq_two _ hmem ha hae2 hph
+  -- adj-miss from ae = 2 ≠ 3
+  have hmissAdj : ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3 :=
+    adjMiss_of_a2_ne_three p (by rw [hae2]; decide)
+  -- tick shape: adjlive ++ R
+  obtain ⟨u, v, t0, hp_eq⟩ : ∃ u v t0, p = u :: v :: t0 := by
+    cases p with
+    | nil => simp at hp2
+    | cons c1 p1 =>
+      cases p1 with
+      | nil => simp at hp2
+      | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+  have hTw : tickWord (p ++ s2 :: x :: t) =
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+        ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) := by
+    have hshape := visitAux_deadcopy_shape 0 p s2 x t hp hd
+    have houts : ∃ o1 o2 O', (scanMids 0 p).map flipSym = o1 :: o2 :: O' := by
+      rw [hp_eq]
+      exact ⟨flipSym (scanMid 0 u),
+        flipSym (scanMid (dangerStep 0 u) v),
+        (scanMids (dangerStep (dangerStep 0 u) v) t0).map flipSym, rfl⟩
+    obtain ⟨o1, o2, O', hO⟩ := houts
+    have hadj : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p =
+        s1 :: flipSym o2 :: O' := by
+      have hO2 : (scanMids 0 p).map flipSym = o1 :: o2 :: O' := hO
+      rw [hp_eq, jAdjLive_init]
+      have ho2 : flipSym (flipSym (scanMid (dangerStep 0 u) v)) = flipSym o2 := by
+        have e := congrArg List.tail hO2
+        rw [hp_eq] at e
+        simp only [scanMids, List.map_cons, List.tail_cons] at e
+        have e2 := congrArg List.head? e
+        simp at e2
+        exact congrArg flipSym e2
+      have hoO : (scanMids (dangerStep (dangerStep 0 u) v) t0).map flipSym = O' := by
+        have e := congrArg List.tail (congrArg List.tail hO2)
+        rw [hp_eq] at e
+        simp only [scanMids, List.map_cons, List.tail_cons] at e
+        exact e
+      rw [ho2, hoO]
+    unfold tickWord
+    rw [show visitWord (p ++ s2 :: x :: t) =
+        visitAux 0 (p ++ s2 :: x :: t) from rfl,
+      visitAux_deadcopy_shape 0 p s2 x t hp hd, hO, hadj]
+    show cStep (o1 :: o2 :: (O' ++
+      [flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t)) = _
+    show s1 :: flipSym o2 :: (O' ++
+      [flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) = _
+    simp [List.append_assoc]
+  exact not_badConfig_of_jHit_core p (p ++ s2 :: x :: t)
+    ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t)
+    hz_p hhit hmissAdj hTw
+
 end WilyCoyote.Solved
