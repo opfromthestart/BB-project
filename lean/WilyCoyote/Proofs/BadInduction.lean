@@ -10651,4 +10651,142 @@ theorem pattern_free_fOp_cases (pre : List Sym) (o1 o2 : Sym) (O' : List Sym)
     rw [hentry]
     exact hf
 
+
+/-- Fold and death cell at a canonical ae=3
+split: the split death `dangerStep (fold pre) z = 3`
+on a zero-free alive prefix forces `fold pre = 2`
+and `z = s2`. This is `death_eq_two_s2` applied
+with the split tail `z :: post` as the remaining
+word (the trailing cells after `z` are irrelevant
+to the death lemma, which only reads the prefix
+and the death cell). -/
+theorem fold_two_and_z_s2_of_split_death (pre : List Sym) (z : Sym)
+    (post : List Sym)
+    (hz : ∀ c ∈ pre ++ z :: post, c ≠ s0)
+    (halive : AliveFrom 0 pre)
+    (hdeath : dangerStep (pre.foldl dangerStep 0) z = 3) :
+    pre.foldl dangerStep 0 = 2 ∧ z = s2 := by
+  have hzpre : ∀ c ∈ pre, c ≠ s0 := by
+    intro c hc
+    exact hz c (List.mem_append_left _ hc)
+  have hz' : ∀ c ∈ pre ++ z :: post, c ≠ s0 := hz
+  -- `death_eq_two_s2` wants the death cell followed
+  -- by at least one more cell (`x :: t`); supply
+  -- a dummy trailing cell when `post` is empty by
+  -- cases on `post`.
+  cases post with
+  | nil =>
+    have hle : pre.foldl dangerStep 0 ≤ 2 :=
+      fold_le_two_of_alive pre 0 (by simp) halive
+    have hz0 : z ≠ s0 := hz z (by simp)
+    have hfold_cases : pre.foldl dangerStep 0 = 0 ∨ pre.foldl dangerStep 0 = 1 ∨
+        pre.foldl dangerStep 0 = 2 := by omega
+    have key : ∀ (f : Nat) (zz : Sym),
+        (f = 0 ∨ f = 1 ∨ f = 2) → zz ≠ s0 →
+        dangerStep f zz = 3 → f = 2 ∧ zz = s2 := by
+      intro f zz hf hzz0 hd3
+      rcases hf with hf | hf | hf
+      · rw [hf] at hd3
+        cases zz with
+        | s0 => exact absurd rfl hzz0
+        | s1 => exact absurd hd3 (by decide)
+        | s2 => exact absurd hd3 (by decide)
+      · rw [hf] at hd3
+        cases zz with
+        | s0 => exact absurd rfl hzz0
+        | s1 => exact absurd hd3 (by decide)
+        | s2 => exact absurd hd3 (by decide)
+      · rw [hf] at hd3
+        cases zz with
+        | s0 => exact absurd rfl hzz0
+        | s1 => exact absurd hd3 (by decide)
+        | s2 => exact ⟨hf, rfl⟩
+    exact key (pre.foldl dangerStep 0) z hfold_cases hz0 hdeath
+  | cons x t =>
+    exact death_eq_two_s2 pre z x t hz' halive hdeath
+
+/-- Entry into the region tail at a canonical
+ae=3 split, pattern-free case: if `pre` is
+pattern-free, alive, zero-free, starts
+`[s1, s1]`, folds to `2` with death cell `s2`,
+and its outputs are `o1 :: o2 :: O'`, then the
+entry state into `t'` (the fold of
+`O' ++ [flipSym (scanLast (fold pre) z), flipSym x']`
+from `dangerStep 1 (flipSym o2)`) is `0` or `3`,
+except possibly when `pre = [s1, s1, s1, s2]`
+(the unique abstract `fOp = 2` exception, returned
+explicitly; it does not occur on the orbit). -/
+theorem entryp_zero_three_of_pattern_free (pre : List Sym) (z : Sym)
+    (o1 o2 : Sym) (O' : List Sym) (x' : Sym)
+    (hz : ∀ c ∈ pre ++ [z], c ≠ s0)
+    (halive : AliveFrom 0 pre)
+    (hd : (adRun 0 0 pre).2 ≠ 3)
+    (hstart : ∃ r, pre = s1 :: s1 :: r)
+    (hpf : pre.foldl dangerStep 0 = 2) (hz2 : z = s2)
+    (hO : (scanMids 0 pre).map flipSym = o1 :: o2 :: O') :
+    ((O' ++ [flipSym (scanLast (pre.foldl dangerStep 0) z), flipSym x']).foldl
+        dangerStep (dangerStep 1 (flipSym o2)) = 0 ∨
+      (O' ++ [flipSym (scanLast (pre.foldl dangerStep 0) z), flipSym x']).foldl
+        dangerStep (dangerStep 1 (flipSym o2)) = 3) ∨
+      pre = [s1, s1, s1, s2] := by
+  have hzpre : ∀ c ∈ pre, c ≠ s0 := by
+    intro c hc
+    exact hz c (List.mem_append_left _ hc)
+  rcases pattern_free_fOp_cases pre o1 o2 O' hzpre halive hd hstart hpf hO with
+    ⟨ho2, -, hfOp⟩ | hexc
+  · left
+    have hpair : flipSym (scanLast (pre.foldl dangerStep 0) z) = s1 := by
+      rw [hpf, hz2]
+      exact flip_scanLast_two_s2
+    rw [hpair]
+    have hregfold : ((O' ++ [s1, flipSym x'] ++ []) : List Sym).foldl dangerStep
+          (dangerStep 1 (flipSym o2)) =
+        (([] : List Sym).foldl dangerStep
+          ((O' ++ [s1, flipSym x']).foldl dangerStep
+            (dangerStep 1 (flipSym o2)))) := by
+      simp [List.foldl_append]
+    exact entryp_mem_zero_three_of_fOp13 O' o2 x' [] hregfold hfOp
+  · right
+    exact hexc
+
+/-- Entry into the region tail at a canonical
+ae=3 split, pattern-ful `[s1, s2, s2]` case: if
+`pre = [s1, s2, s2] ++ r` folds to `2` with death
+cell `s2`, then `O' = s2 :: (scanMids 1 r).map flipSym`,
+`fOp = 3`, and the entry into `t'` is `3`
+(the pair cell keeps the dead state dead). -/
+theorem entryp_three_of_pattern_ful_one_two_two (r : List Sym) (z x' : Sym)
+    (o1 o2 : Sym) (O' : List Sym)
+    (hpf : ([s1, s2, s2] ++ r).foldl dangerStep 0 = 2) (hz2 : z = s2)
+    (hO : (scanMids 0 ([s1, s2, s2] ++ r)).map flipSym = o1 :: o2 :: O') :
+    (O' ++ [flipSym (scanLast (([s1, s2, s2] ++ r).foldl dangerStep 0) z),
+        flipSym x']).foldl dangerStep (dangerStep 1 (flipSym o2)) = 3 := by
+  have hscan := (foldl_op_eq_three_of_one_two_two_prefix r).1
+  have hfOp3 := (foldl_op_eq_three_of_one_two_two_prefix r).2
+  have hcons122 : ([s1, s2, s2] : List Sym) ++ r = s1 :: s2 :: s2 :: r := rfl
+  rw [hcons122] at hO
+  rw [hscan] at hO
+  have ho1 : o1 = s2 := by
+    have h := congrArg List.head? hO
+    simp at h
+    exact h.symm
+  have ho2 : o2 = s2 := by
+    have h := congrArg (fun l => l.drop 1 |>.head?) hO
+    simp at h
+    exact h.symm
+  have hO' : O' = s2 :: (scanMids 1 r).map flipSym := by
+    have h := congrArg (fun l => l.drop 2) hO
+    simp at h
+    exact h.symm
+  have hpair : flipSym (scanLast (([s1, s2, s2] ++ r).foldl dangerStep 0) z) = s1 := by
+    rw [hpf, hz2]
+    exact flip_scanLast_two_s2
+  rw [hpair, ho2, hO']
+  rw [List.foldl_append]
+  have hf : ((s2 :: (scanMids 1 r).map flipSym).foldl dangerStep
+      (dangerStep 1 (flipSym s2))) = 3 := hfOp3
+  rw [hf]
+  exact foldl_three _
+
+
 end WilyCoyote.Solved
