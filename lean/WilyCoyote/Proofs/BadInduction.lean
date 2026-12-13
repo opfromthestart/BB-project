@@ -2496,4 +2496,118 @@ theorem collapsed_ok_of_tail_ends_2212111 (x : Sym) (t0 : List Sym) :
     exact kills_append_right _ kills_2212111 _
 
 
+/-- Decidable kill check: the fold function of `s` avoids 2. -/
+def killBool (s : List Sym) : Bool :=
+  ((s.foldl dangerStep 0) != 2) && ((s.foldl dangerStep 1) != 2) &&
+  ((s.foldl dangerStep 2) != 2) && ((s.foldl dangerStep 3) != 2)
+
+/-- `killBool s = true` implies `Kills s`. -/
+theorem kills_of_killBool_true (s : List Sym) (h : killBool s = true) :
+    Kills s := by
+  rw [kills_iff2]
+  intro n hn
+  simp only [killBool, Bool.and_eq_true] at h
+  rcases n with _ | _ | _ | _ | n
+  · simpa using h.1.1.1
+  · simpa using h.1.1.2
+  · simpa using h.1.2
+  · simpa using h.2
+  · omega
+
+/-- Decidable scan of the fp1-nohit block splits. -/
+def collapsedOkFrom (bs : List Sym) : List Sym → Bool
+  | [] => true
+  | c :: rest =>
+    ((c != s2) ||
+      (match rest with
+       | [] => true
+       | x'' :: t'' =>
+         ((([s1, s1, s1] ++ bs).foldl dangerStep 0) != 2) ||
+         (((s1 :: flipSym x'' :: t'').foldl dangerStep 2) != 2) ||
+         killBool t'')) &&
+    collapsedOkFrom (bs ++ [c]) rest
+
+/-- Soundness of the block-split checker. -/
+theorem collapsedOkFrom_spec : ∀ (bs B : List Sym),
+    collapsedOkFrom bs B = true → ∀ (pre : List Sym) (x'' : Sym) (t'' : List Sym),
+    B = pre ++ s2 :: x'' :: t'' →
+    ((([s1, s1, s1] ++ (bs ++ pre)).foldl dangerStep 0)) = 2 →
+    (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+    killBool t'' = true := by
+  intro bs B
+  induction B generalizing bs with
+  | nil =>
+    intro h pre x'' t'' hB _ _
+    simp at hB
+  | cons c rest ih =>
+    intro h pre x'' t'' hB hfold hreg
+    cases pre with
+    | nil =>
+      simp only [List.nil_append] at hB
+      have hc : c = s2 := by
+        have e := congrArg List.head? hB
+        simpa using e
+      subst hc
+      have hrest : rest = x'' :: t'' := by
+        have e := congrArg List.tail hB
+        simpa using e
+      subst hrest
+      simp only [collapsedOkFrom, Bool.and_eq_true] at h
+      have hdisj := h.1
+      simp only [List.append_nil] at hfold
+      have hf1 : ((([s1, s1, s1] ++ bs).foldl dangerStep 0) != 2) = false := by
+        rw [hfold]
+        decide
+      have hf2 : (((s1 :: flipSym x'' :: t'').foldl dangerStep 2) != 2) = false := by
+        rw [hreg]
+        decide
+      rw [hf1, hf2] at hdisj
+      simpa using hdisj
+    | cons c' pre' =>
+      have hB' : rest = pre' ++ s2 :: x'' :: t'' := by
+        have e := congrArg List.tail hB
+        simpa using e
+      simp only [collapsedOkFrom, Bool.and_eq_true] at h
+      have hc : c = c' := by
+        have e := congrArg List.head? hB
+        simpa using e
+      subst hc
+      refine ih (bs ++ [c]) h.2 pre' x'' t'' hB' ?_ hreg
+      have hpre : (c :: pre') = [c] ++ pre' := rfl
+      rw [hpre, ← List.append_assoc bs [c] pre'] at hfold
+      exact hfold
+
+/-- Collapsed condition from a successful checker run. -/
+theorem collapsed_ok_of_decide (x : Sym) (t : List Sym)
+    (hchk : collapsedOkFrom [] ([s1, flipSym x] ++ t) = true) :
+    ∀ bs x'' t'',
+      (([s1, flipSym x] ++ t)) = bs ++ s2 :: x'' :: t'' →
+      (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+      (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+      (∃ u s, Kills s ∧ t'' = u ++ s) := by
+  intro bs x'' t'' hB hfold hreg
+  have hk := collapsedOkFrom_spec [] ([s1, flipSym x] ++ t) hchk bs x'' t'' hB
+    (by simpa using hfold) hreg
+  exact ⟨[], t'', kills_of_killBool_true t'' hk, by simp⟩
+
+/-- Concrete straggler tail (i90) discharged by the checker. -/
+theorem collapsed_ok_straggler_i90 :
+    collapsedOkFrom [] ([s1, flipSym s1] ++ [s1, s2, s1, s1, s1, s2, s2, s2, s1, s2, s2, s1, s2, s1, s1, s1]) = true := by decide
+
+/-- Concrete straggler tail (i266) discharged by the checker. -/
+theorem collapsed_ok_straggler_i266 :
+    collapsedOkFrom [] ([s1, flipSym s1] ++ [s1, s1, s2, s1, s2, s2, s2, s2, s2, s1, s2, s1, s2, s2, s1, s1, s1, s1, s1, s1]) = true := by decide
+
+/-- Concrete straggler tail (i274) discharged by the checker. -/
+theorem collapsed_ok_straggler_i274 :
+    collapsedOkFrom [] ([s1, flipSym s1] ++ [s2, s1, s1, s2, s1, s2, s2, s2, s2, s1, s1, s2, s2, s2, s1, s1, s1, s1, s1, s1]) = true := by decide
+
+/-- Concrete straggler tail (i282) discharged by the checker. -/
+theorem collapsed_ok_straggler_i282 :
+    collapsedOkFrom [] ([s1, flipSym s1] ++ [s1, s2, s1, s1, s1, s1, s1, s1, s2, s1, s1, s2, s2, s2, s1, s1, s1, s1, s1, s1]) = true := by decide
+
+/-- Concrete straggler tail (i290) discharged by the checker. -/
+theorem collapsed_ok_straggler_i290 :
+    collapsedOkFrom [] ([s1, flipSym s1] ++ [s2, s2, s1, s2, s2, s2, s2, s2, s2, s1, s1, s2, s1, s1, s1, s1, s1, s1, s1, s1]) = true := by decide
+
 end WilyCoyote.Solved
