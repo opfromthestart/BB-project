@@ -1653,7 +1653,10 @@
    "proposedBy": "opfromthestart",
    "credit": "Credit: the DLBA parity question, the model and the champion machines are opfromthestart's (pull request #24).",
    "added": "2026-12-12",
-   "critical": false
+   "critical": false,
+   "notes": [
+    "Compact notation for the (1,2) champion (runtime 3): `0RA2LA1RA---`."
+   ]
   },
   {
    "id": "DP-005",
@@ -1672,7 +1675,10 @@
    "proposedBy": "opfromthestart",
    "credit": "Credit: the DLBA parity question, the model and the champion machines are opfromthestart's (pull request #24).",
    "added": "2026-12-12",
-   "critical": false
+   "critical": false,
+   "notes": [
+    "Compact notation for the (2,2) champion (runtime 19): `0RA1RA2RA3LB_---2LA1LB---`."
+   ]
   },
   {
    "id": "DP-006",
@@ -1691,7 +1697,10 @@
    "proposedBy": "opfromthestart",
    "credit": "Credit: the DLBA parity question, the model and the champion machines are opfromthestart's (pull request #24).",
    "added": "2026-12-12",
-   "critical": false
+   "critical": false,
+   "notes": [
+    "Compact notation for the (3,2) champion (runtime 81): `0RA1RA2LB3LB_0RC2RA1LB---_---2LA1RC---`."
+   ]
   },
   {
    "id": "DP-007",
@@ -1710,7 +1719,12 @@
    "proposedBy": "opfromthestart",
    "credit": "Credit: the DLBA parity question, the model and the champion machines are opfromthestart's (pull request #24).",
    "added": "2026-12-12",
-   "critical": false
+   "critical": false,
+   "notes": [
+    "Compact notation for one (4,2) champion (runtime 267): `---1RA2LD3LB_0RC2RA1LB---_---2LB2RC3LD_---1LD1RC---`. Several (4,2) champions are known; this is one representative.",
+    "Larger representatives, one per (n,2): (5,2) 831 `#0RB1LA1LD3LA_---2LA1RB3LC_---2RA1LC---_0RE2RB2LD---_---2RE1RE3LD`; (6,2) 2045 `#3RD2RA1LF3LB_0RF1RD1LB2LC_3LD1LC1RA0LA_0RA2LB2RD3LC_0RD1LE1RF2RF_2LF2RF2LE3LE`; (7,2) 5115 `#0LE2RA2LC3LB_0RF1RD1LB2LC_0RG1LC1RA0RC_3RB2LB2RD3LC_0RD1LE1RF1RG_2RE2RF2LE3LE_2LA2RG1LA3LA`; (8,2) 13841 `#3RH2RA2LC3LB_0RF1RD1LB2RB_0RH1LC1RA2LG_3LD2LB2RD3LC_0RD1LE1RF0LH_0RD2RF2LE3LE_3RB2LF2LG3RD_0LF2LC2RH3LG`.",
+    "Legend: states joined by `_`; a slot is `[written][L|R][next state]` with `0=⟨L⟩, 1=w0, 2=w1, 3=⟨R⟩`; `---` is null. No `#`: work slots only. With `#`: all `n+2` slots including endmarkers. All are lower-bound witnesses, not optimal and with no parity implication."
+   ]
   },
   {
    "id": "DP-008",
@@ -1719,7 +1733,7 @@
    "tier": 3,
    "deps": [],
    "title": "Eventually constant properties can be decided by halting (EventuallyDecides)",
-   "body": "Build one machine that, on unary n, handles the finitely many n below the threshold N by counting and otherwise halts (or loops forever) according to the constant value. A construction with N-dependent states, then a proof that it works for every tape length.",
+   "body": "Build one machine that, on unary n ≥ 1, handles the finitely many n below the threshold N ≥ 1 by counting and otherwise halts (or loops forever) according to the constant value. A construction with N-dependent states, then a proof that it works for every tape length.",
    "target": "EventuallyDecides",
    "deliver": "lean-dlba/DLBAProofs/EventuallyDecides.lean",
    "checker": "Automatic: a theorem DLBAParity.Solved.EventuallyDecides with exactly the type DLBAParity.Targets.EventuallyDecides, standard axioms only. Proofs may use Mathlib. Merged and recorded with no human step.",
@@ -1753,7 +1767,7 @@
    "tier": 4,
    "deps": [],
    "title": "BB_DLBA(n, 2) is odd for every n ≥ 1 (AlwaysOdd)",
-   "body": "The pattern in the data: every champion found so far has an odd value (3, 19, 81, 267, 831, 2045, 5115, 13841 for n = 1 … 8). This implies EventuallyConstantParity directly.",
+   "body": "The pattern in the data: one representative champion per (n,2) has an odd runtime (3, 19, 81, 267, 831, 2045, 5115, 13841 for n = 1 … 8). Only 3, 19 and 81 are exact; the rest are lower bounds and do not pin the parity. This conjecture implies EventuallyConstantParity directly.",
    "target": "AlwaysOdd",
    "deliver": "lean-dlba/DLBAProofs/AlwaysOdd.lean",
    "checker": "Automatic: a theorem DLBAParity.Solved.AlwaysOdd with exactly the type DLBAParity.Targets.AlwaysOdd, standard axioms only. Proofs may use Mathlib. Merged and recorded with no human step.",
@@ -1772,7 +1786,7 @@
     "DP-010"
    ],
    "title": "The parity of BB_DLBA(n, 2) is eventually constant (EventuallyConstantParity)",
-   "body": "Weaker than AlwaysOdd: from some n on, BB_DLBA(n, 2) is always odd or always even. With DP-008 it gives the main target (bridge DP-014).",
+   "body": "Weaker than AlwaysOdd: from some N ≥ 1 on, BB_DLBA(n, 2) is always odd or always even. With DP-008 it gives the main target (bridge DP-014).",
    "target": "EventuallyConstantParity",
    "deliver": "lean-dlba/DLBAProofs/EventuallyConstantParity.lean",
    "checker": "Automatic: a theorem DLBAParity.Solved.EventuallyConstantParity with exactly the type DLBAParity.Targets.EventuallyConstantParity, standard axioms only. Proofs may use Mathlib. Merged and recorded with no human step.",
@@ -1793,7 +1807,7 @@
     "DP-011"
    ],
    "title": "MAIN: one machine halts exactly when BB_DLBA(n, 2) is odd (ParityDecider)",
-   "body": "One DLBA with a fixed number of states, given n in unary on any tape length, halts exactly when BB_DLBA(n, 2) is odd, for every n ≥ 1. No family of machines: a single machine. Route: eventual constancy (DP-011) plus DP-008, by the bridge DP-014.",
+   "body": "One DLBA with a fixed number of states, given n in unary on any tape length, eventually halts exactly when BB_DLBA(n, 2) is odd, for every n ≥ 1. No family of machines: a single machine. Route: eventual constancy (DP-011) plus DP-008, by the bridge DP-014.",
    "target": "ParityDecider",
    "deliver": "lean-dlba/DLBAProofs/ParityDecider.lean",
    "checker": "Automatic: a theorem DLBAParity.Solved.ParityDecider with exactly the type DLBAParity.Targets.ParityDecider, standard axioms only. Proofs may use Mathlib. Merged and recorded with no human step.",
@@ -1815,7 +1829,7 @@
     "DP-012"
    ],
    "title": "The even version: one machine halts exactly when BB_DLBA(n, 2) is even (EvenParityDecider)",
-   "body": "As the main target, with even in place of odd. Follows from the main target with closure under negation (bridge DP-015).",
+   "body": "As the main target, with even in place of odd, for every n ≥ 1. Follows from the main target with closure under negation (bridge DP-015).",
    "target": "EvenParityDecider",
    "deliver": "lean-dlba/DLBAProofs/EvenParityDecider.lean",
    "checker": "Automatic: a theorem DLBAParity.Solved.EvenParityDecider with exactly the type DLBAParity.Targets.EvenParityDecider, standard axioms only. Proofs may use Mathlib. Merged and recorded with no human step.",
@@ -1835,7 +1849,7 @@
     "DP-011"
    ],
    "title": "Bridge: eventual constancy gives the main target (ParityFromEventual)",
-   "body": "Prove EventuallyDecides → EventuallyConstantParity → ParityDecider: apply EventuallyDecides to BBOdd with the threshold and constant from EventuallyConstantParity.",
+   "body": "Prove EventuallyDecides → EventuallyConstantParity → ParityDecider: apply EventuallyDecides to BBOdd with the threshold N ≥ 1 and constant from EventuallyConstantParity.",
    "target": "ParityFromEventual",
    "deliver": "lean-dlba/DLBAProofs/ParityFromEventual.lean",
    "checker": "Automatic: a theorem DLBAParity.Solved.ParityFromEventual with exactly the type DLBAParity.Targets.ParityFromEventual, standard axioms only. Proofs may use Mathlib. Merged and recorded with no human step.",

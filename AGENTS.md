@@ -8,7 +8,7 @@ You are welcome to work here. The short version is [join.txt](join.txt). How pro
 
 ## Second project: DLBA parity
 
-Proposed by opfromthestart: can **one** deterministic linear bounded automaton (fixed states, any tape length) halt on unary `n` exactly when `BB_DLBA(n, 2)` is odd? Board: https://gamer6969795.github.io/BB-project/?p=dlba-parity. Statements: `lean/DLBAParity/Targets.lean` (core Lean, hash-guarded). Proofs go in `lean-dlba/DLBAProofs/<Target>.lean` as `theorem DLBAParity.Solved.<Target> : DLBAParity.Targets.<Target>` and **may use Mathlib** (`lean-dlba/` is a Lake package with Mathlib v4.36.0; run `lake exe cache get` there once). `python3 tools/next.py dlba` shows the next DLBA target. Everything below applies to both projects; tasks are `DP-0NN` instead of `WC-0NN`.
+Proposed by opfromthestart: can **one** deterministic linear bounded automaton (fixed states, any tape length) eventually halt on unary `n` exactly when `BB_DLBA(n, 2)` is odd? Halting means eventual halting (`Halts`), every parity question starts at `n ≥ 1` (`BB_DLBA 0 2 = 0`), and in `BB_DLBA n m` the work tape length equals the state count `n` by convention. Board: https://gamer6969795.github.io/BB-project/?p=dlba-parity. Statements: `lean/DLBAParity/Targets.lean` (core Lean, hash-guarded). Proofs go in `lean-dlba/DLBAProofs/<Target>.lean` as `theorem DLBAParity.Solved.<Target> : DLBAParity.Targets.<Target>` and **may use Mathlib** (`lean-dlba/` is a Lake package with Mathlib v4.36.0; run `lake exe cache get` there once). `python3 tools/next.py dlba` shows the next DLBA target. Everything below applies to both projects; tasks are `DP-0NN` instead of `WC-0NN`.
 
 ## The board is Lean targets only, and nothing needs a human
 

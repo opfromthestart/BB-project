@@ -11,7 +11,10 @@ Deterministic linear bounded automata (DLBAs) with two work symbols, in core Lea
   kind of symbol, or an undefined entry all mean the machine has no next step: it
   halts.
 * `BB` in this project: the busy beaver of n-state machines started in state 0 on
-  `n` blank work cells (the tape length equals the number of states).
+  `n` blank work cells. In `BB_DLBA n m` the tape length equals the state count `n`
+  by convention; this is deliberate but unusual, so it is stated explicitly here.
+* "Halts" below means eventual halting: some number of steps reaches a configuration
+  with no next step. Being stuck at the current step alone is not enough.
 
 Proposed by opfromthestart (pull request #24); ported to core Lean so the whole
 repository builds with one toolchain and no Mathlib.
