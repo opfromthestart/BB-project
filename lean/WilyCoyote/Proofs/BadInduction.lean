@@ -4907,4 +4907,70 @@ theorem inv3_tickWord_of_deadcopy_nil (p : List Sym) (y x : Sym)
         omega
 
 
+/-- Abstract fold‑3 closer for `Inv3`: if `Tw = A ++ B`
+with `A` folding to `3` and `|B| ≥ 3`, every last‑3
+prefix `u` folds to `3`. -/
+theorem inv3_of_fold_three_append (A B Tw : List Sym)
+    (hTw : Tw = A ++ B) (hfoldA : A.foldl dangerStep 0 = 3)
+    (hB : 3 ≤ B.length) :
+    ∀ (u : List Sym) (a b c : Sym),
+      Tw = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2 := by
+  intro u a b c hu hfold2u _
+  have hulen : A.length ≤ u.length := by
+    have h1 := congrArg List.length hu
+    have h2 := congrArg List.length hTw
+    simp only [List.length_append, List.length_cons, List.length_nil] at h1 h2
+    omega
+  have heq : u ++ [a, b, c] = A ++ B := by
+    rw [← hu, hTw]
+  rcases List.append_eq_append_iff.mp heq with h | h
+  · obtain ⟨cs, hcs, hcs2⟩ := h
+    have hcs0 : cs = [] := by
+      have hlen := congrArg List.length hcs2
+      simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+      have : cs.length = 0 := by omega
+      exact List.length_eq_zero_iff.mp this
+    subst hcs0
+    simp only [List.append_nil] at hcs
+    have hfold3 : u.foldl dangerStep 0 = 3 := by
+      rw [← hcs]
+      exact hfoldA
+    rw [hfold3] at hfold2u
+    exact absurd hfold2u (by decide)
+  · obtain ⟨cs, hcs, -⟩ := h
+    have hfold3 : u.foldl dangerStep 0 = 3 := by
+      rw [hcs, List.foldl_append, hfoldA]
+      exact dangerFold_three _
+    rw [hfold3] at hfold2u
+    exact absurd hfold2u (by decide)
+
+/-- `Inv3` for ae=1 ticks at `p = [s1,s1]` with `x = s1`
+and tail length `≥ 3`: after `adjlive ++ pair =
+[s1,s2,s1,s2]` the fold state is `3`. -/
+theorem inv3_tickWord_of_deadcopy_one_one_x1 (t : List Sym)
+    (ht3 : 3 ≤ t.length) :
+    ∀ (u : List Sym) (a b c : Sym),
+      tickWord ([s1, s1] ++ s2 :: s1 :: t) = u ++ [a, b, c] →
+      u.foldl dangerStep 0 = 2 → a ≠ s2 := by
+  apply inv3_of_fold_three_append [s1, s2, s1, s2] t
+    (tickWord ([s1, s1] ++ s2 :: s1 :: t))
+  · have e : (scanMids 0 [s1, s1]).map flipSym = [s2, s1] := by decide
+    have hfold : ([s1, s1]).foldl dangerStep 0 = 2 := by decide
+    unfold tickWord
+    rw [show visitWord ([s1, s1] ++ s2 :: s1 :: t) =
+        visitAux 0 ([s1, s1] ++ s2 :: s1 :: t) from rfl,
+      visitAux_deadcopy_shape 0 [s1, s1] s2 s1 t aliveFrom_one_one (by decide), e]
+    show cStep (s2 :: s1 :: ([flipSym (scanLast (([s1, s1]).foldl dangerStep 0) s2),
+      flipSym s1] ++ t)) = _
+    rw [hfold]
+    show cStep (s2 :: s1 :: ([flipSym (scanLast 2 s2), flipSym s1] ++ t)) = _
+    show s1 :: flipSym s1 :: ([flipSym (scanLast 2 s2), flipSym s1] ++ t) = _
+    have e2 : flipSym (scanLast 2 s2) = s1 := rfl
+    have e3 : flipSym s1 = s2 := rfl
+    rw [e2, e3]
+    simp [List.append_assoc]
+  · decide
+  · exact ht3
+
+
 end WilyCoyote.Solved
