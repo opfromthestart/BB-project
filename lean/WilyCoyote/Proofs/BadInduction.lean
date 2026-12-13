@@ -4397,4 +4397,55 @@ theorem notBad_tickWord_of_deadcopy_fp1_nohit_ends2212111_iter (n : Nat)
     (collapsed_ok_of_tail_ends_2212111 x t0)
 
 
+/-- `[s2,s2,s1,s1,s1,s1,s1,s1]` kills. -/
+theorem kills_22111111 : Kills [s2, s2, s1, s1, s1, s1, s1, s1] := by
+  rw [kills_iff2]
+  intro n hn
+  rcases n with _ | _ | _ | _ | n
+  · decide
+  · decide
+  · decide
+  · decide
+  · omega
+
+/-- `[s2,s1,s1,s1,s1,s1,s1,s1,s1]` kills. -/
+theorem kills_211111111 : Kills [s2, s1, s1, s1, s1, s1, s1, s1, s1] := by
+  rw [kills_iff2]
+  intro n hn
+  rcases n with _ | _ | _ | _ | n
+  · decide
+  · decide
+  · decide
+  · decide
+  · omega
+
+/-- Ae3 residue at an iterate with `[s2,s2,s1,s1,s1,s1,s1,s1]`-
+ending tail. -/
+theorem notBad_tickWord_of_deadcopy_ae3_ends22111111_iter (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (p : List Sym) (y x : Sym) (t t0 : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hae3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3)
+    (htform : t = t0 ++ [s2, s2, s1, s1, s1, s1, s1, s1]) :
+    ¬ BadConfig (tickWord (tickIter n)) :=
+  notBad_tickWord_of_deadcopy_ae3_killending_iter n Hbad p y x t hw hp hd hae3
+    [s2, s2, s1, s1, s1, s1, s1, s1] t0 kills_22111111 htform
+
+/-- Ae3 residue at an iterate with
+`[s2,s1,s1,s1,s1,s1,s1,s1,s1]`-ending tail. -/
+theorem notBad_tickWord_of_deadcopy_ae3_ends211111111_iter (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (p : List Sym) (y x : Sym) (t t0 : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hae3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3)
+    (htform : t = t0 ++ [s2, s1, s1, s1, s1, s1, s1, s1, s1]) :
+    ¬ BadConfig (tickWord (tickIter n)) :=
+  notBad_tickWord_of_deadcopy_ae3_killending_iter n Hbad p y x t hw hp hd hae3
+    [s2, s1, s1, s1, s1, s1, s1, s1, s1] t0 kills_211111111 htform
+
+
 end WilyCoyote.Solved
