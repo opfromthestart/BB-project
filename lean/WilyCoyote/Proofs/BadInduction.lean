@@ -2798,4 +2798,44 @@ theorem tickWord_ends_of_extending (p : List Sym) (y : Sym)
     simp [List.append_assoc]
 
 
+/-- Deadcopy ticks with empty tail and `x = s2` end in
+`[s1,s1]`: the copied pair is `[flip (scanLast 2 s2), flip s2]`
+after `death_eq_two_s2` forces the fold state 2. -/
+theorem tickWord_ends_of_deadcopy_nil (p : List Sym) (y : Sym)
+    (hz : ∀ z ∈ p ++ y :: s2 :: [], z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length) :
+    ∃ u, tickWord (p ++ y :: s2 :: []) = u ++ [s1, s1] := by
+  obtain ⟨hfold2, hy2⟩ := death_eq_two_s2 p y s2 [] hz hp hd
+  subst hy2
+  obtain ⟨h3⟩ : (p ++ s2 :: s2 :: []) = p ++ s2 :: s2 :: [] := rfl
+  obtain ⟨u1, v, t1, hp_eq⟩ : ∃ u v t1, p = u :: v :: t1 := by
+    cases p with
+    | nil => simp at hp2
+    | cons c1 p1 =>
+      cases p1 with
+      | nil => simp at hp2
+      | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+  have houts : ∃ o1 o2 O', (scanMids 0 p).map flipSym = o1 :: o2 :: O' := by
+    rw [hp_eq]
+    exact ⟨flipSym (scanMid 0 u1),
+      flipSym (scanMid (dangerStep 0 u1) v),
+      (scanMids (dangerStep (dangerStep 0 u1) v) t1).map flipSym, rfl⟩
+  obtain ⟨o1, o2, O', hO⟩ := houts
+  refine ⟨s1 :: flipSym o2 :: O', ?_⟩
+  unfold tickWord
+  rw [show visitWord (p ++ s2 :: s2 :: []) =
+        visitAux 0 (p ++ s2 :: s2 :: []) from rfl,
+    visitAux_deadcopy_shape 0 p s2 s2 [] hp hd, hO, hfold2]
+  show cStep (o1 :: o2 :: (O' ++
+    [flipSym (scanLast 2 s2), flipSym s2] ++ [])) = _
+  show s1 :: flipSym o2 :: (O' ++
+    [flipSym (scanLast 2 s2), flipSym s2] ++ []) = _
+  have e1 : flipSym (scanLast 2 s2) = s1 := rfl
+  have e2 : flipSym s2 = s1 := rfl
+  rw [e1, e2]
+  simp [List.append_assoc]
+
+
 end WilyCoyote.Solved
