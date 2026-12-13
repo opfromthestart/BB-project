@@ -11114,4 +11114,288 @@ theorem entryp_or_exceptional_of_canonical_split (p pre : List Sym) (z : Sym)
       exact hexc
 
 
+
+/-- Scan outputs of a prefix: scanning the first
+`n` cells of `w` from state `a` gives the first
+`n` scan outputs. From `scanMids_append` with
+`w.take n ++ w.drop n = w`. -/
+theorem scanMids_take (a : Nat) (w : List Sym) (n : Nat) :
+    scanMids a (w.take n) = (scanMids a w).take n := by
+  have hsplit : w.take n ++ w.drop n = w := List.take_append_drop n w
+  have h1 : scanMids a w =
+      scanMids a (w.take n) ++
+        scanMids ((w.take n).foldl dangerStep a) (w.drop n) := by
+    have h2 := scanMids_append a (w.take n) (w.drop n)
+    rw [hsplit] at h2
+    exact h2
+  have hlen : (scanMids a (w.take n)).length = (w.take n).length :=
+    scanMids_length a _
+  have hlenw : (w.take n).length = min n w.length := List.length_take
+  have htake_left : (scanMids a w).take n = scanMids a (w.take n) := by
+    rw [h1]
+    have hle : (scanMids a (w.take n)).length ≤ n := by
+      rw [hlen, hlenw]
+      exact Nat.min_le_left _ _
+    have hleft : (scanMids a (w.take n)).take n = scanMids a (w.take n) :=
+      List.take_of_length_le hle
+    have happ := List.take_append (l₁ := scanMids a (w.take n))
+      (l₂ := scanMids ((w.take n).foldl dangerStep a) (w.drop n)) (i := n)
+    rw [happ, hleft]
+    by_cases hwn : n ≤ w.length
+    · have hlen2 : (scanMids a (w.take n)).length = n := by
+        rw [hlen, hlenw, Nat.min_eq_left hwn]
+      rw [hlen2]
+      simp
+    · have hdrop : w.drop n = [] := by
+        have hle2 : w.length ≤ n := by omega
+        exact List.drop_eq_nil_iff.mpr hle2
+      rw [hdrop]
+      simp [scanMids]
+  rw [htake_left]
+
+/-- A prefix starting `[s1, s2]` is pattern-ful:
+the output fold dies at the second cell
+(`adRun [s1, s2] = (1, 3)`), and `3` is absorbing
+in the output fold (`foldl_three`). -/
+theorem pattern_ful_of_pre_one_two (pre : List Sym)
+    (hstart : ∃ u, pre = s1 :: s2 :: u) :
+    (adRun 0 0 pre).2 = 3 := by
+  obtain ⟨u, hu⟩ := hstart
+  have hsplit : adRun 0 0 pre = adRun 1 3 u := by
+    rw [hu]
+    simp [adRun, adStep, dangerStep, scanMid, flipSym, List.foldl_cons]
+  rw [hsplit, adRun_snd]
+  exact foldl_three _
+
+
+/-- The `(k+1)`-th cell from a take-step: if
+`k < w.length` then `w.take (k+1) = w.take k ++ [c]`
+for the unique cell `c` with `w.drop k = c :: _`.
+Existence form used by the joint invariant. -/
+theorem take_succ_eq_append_cell (w : List Sym) (k : Nat)
+    (hk : k < w.length) :
+    ∃ c rest, w.take (k + 1) = w.take k ++ [c] ∧ w.drop k = c :: rest := by
+  cases hdrop : w.drop k with
+  | nil =>
+    have h2 : (w.drop k).length = w.length - k := List.length_drop
+    rw [hdrop] at h2
+    simp only [List.length_nil] at h2
+    omega
+  | cons c rest =>
+    refine ⟨c, rest, ?_, rfl⟩
+    have hlen_take : (w.take k).length = k := by
+      rw [List.length_take]
+      rw [Nat.min_eq_left (by omega)]
+    have h1 : w.take (k + 1) =
+        (w.take k ++ w.drop k).take (k + 1) := by
+      rw [List.take_append_drop]
+    rw [h1, List.take_append, hlen_take]
+    have hsub : k + 1 - k = 1 := by omega
+    rw [hsub, hdrop]
+    have htake_k : (w.take k).take (k + 1) = w.take k := by
+      apply List.take_of_length_le
+      rw [hlen_take]
+      omega
+    rw [htake_k]
+    rfl
+
+/-- Scan state after a take-step: folding the
+`k+1` prefix equals one more danger step from
+the `k` fold. -/
+theorem foldl_take_succ (w : List Sym) (k : Nat) (a : Nat) (c : Sym)
+    (h : w.take (k + 1) = w.take k ++ [c]) :
+    (w.take (k + 1)).foldl dangerStep a = dangerStep ((w.take k).foldl dangerStep a) c := by
+  rw [h, List.foldl_append]
+  rfl
+
+
+
+/-- Scan output cell from a take-step: the
+`(k+1)`-th scan output of `w` from state `a`
+(as a flipped cell) equals extending the scan of
+the `k` prefix by `flipSym (scanMid (fold k) c)`.
+-/
+theorem scanMids_take_succ_append (w : List Sym) (k : Nat) (a : Nat)
+    (c : Sym) (h : w.take (k + 1) = w.take k ++ [c]) :
+    (scanMids a (w.take (k + 1))).map flipSym =
+      (scanMids a (w.take k)).map flipSym ++
+        [flipSym (scanMid ((w.take k).foldl dangerStep a) c)] := by
+  rw [h, scanMids_append]
+  simp [scanMids, List.map_append]
+
+/-- One step of the output fold from a take-step. -/
+theorem foldl_scanMids_take_succ (w : List Sym) (k : Nat) (a d : Nat)
+    (c : Sym) (h : w.take (k + 1) = w.take k ++ [c]) :
+    ((scanMids a (w.take (k + 1))).map flipSym).foldl dangerStep d =
+      dangerStep (((scanMids a (w.take k)).map flipSym).foldl dangerStep d)
+        (flipSym (scanMid ((w.take k).foldl dangerStep a) c)) := by
+  rw [scanMids_take_succ_append w k a c h, List.foldl_append]
+  rfl
+
+
+
+/-- Cell relation between a prefix `pre` of the
+adjusted outputs `A = (scanMids 0 p).map flipSym`
+and the source word `p`: the `(k+1)`-th cell of
+`pre` is the flipped scan output of the
+`(k+1)`-th cell of `p` scanned from the fold
+state of the first `k` cells of `p`. Proved via
+`take_append_drop` decompositions on both sides
+of `A = pre ++ post`. -/
+theorem cell_eq_flip_scanMid_of_prefix (p pre post : List Sym) (k : Nat)
+    (hA : (scanMids 0 p).map flipSym = pre ++ post)
+    (c x : Sym)
+    (hpc : p.take (k + 1) = p.take k ++ [c])
+    (hprec : pre.take (k + 1) = pre.take k ++ [x])
+    (hkpre : k < pre.length) :
+    x = flipSym (scanMid ((p.take k).foldl dangerStep 0) c) := by
+  have hlen_pre_take : (pre.take k).length = k := by
+    rw [List.length_take, Nat.min_eq_left (by omega)]
+  have hpre_split : pre = pre.take k ++ x :: pre.drop (k + 1) := by
+    have hsplit := List.take_append_drop (k + 1) pre
+    rw [hprec] at hsplit
+    calc pre = (pre.take k ++ [x]) ++ pre.drop (k + 1) := hsplit.symm
+      _ = pre.take k ++ x :: pre.drop (k + 1) := by simp [List.append_assoc]
+  have hpre_drop : pre.drop k = x :: pre.drop (k + 1) := by
+    have h1 : pre.drop k = ((pre.take k).drop k) ++ (x :: pre.drop (k + 1)) := by
+      have h2 : (pre.take k ++ x :: pre.drop (k + 1)).drop k =
+          ((pre.take k).drop k) ++ (x :: pre.drop (k + 1)) :=
+        List.drop_append_of_le_length (by omega)
+      rw [← hpre_split] at h2
+      exact h2
+    have h6 : (pre.take k).drop k = [] :=
+      List.drop_of_length_le (by omega)
+    rw [h1, h6]
+    rfl
+  have hA_drop_head : (((scanMids 0 p).map flipSym).drop k).head? = some x := by
+    rw [hA, List.drop_append_of_le_length (by omega : k ≤ pre.length), hpre_drop]
+    rfl
+  have hlenp : k ≤ p.length := by
+    have h1len : (pre ++ post).length = ((scanMids 0 p).map flipSym).length := by
+      rw [hA]
+    rw [List.length_map, scanMids_length] at h1len
+    simp only [List.length_append] at h1len
+    omega
+  have hlen_scan_take : ((scanMids 0 (p.take k)).map flipSym).length = k := by
+    rw [List.length_map, scanMids_length, List.length_take, Nat.min_eq_left hlenp]
+  have hscan_drop : (((scanMids 0 p).map flipSym).drop k).head? =
+      some (flipSym (scanMid ((p.take k).foldl dangerStep 0) c)) := by
+    have h1 : ((scanMids 0 p).map flipSym).take (k + 1) =
+        (scanMids 0 (p.take (k + 1))).map flipSym := by
+      rw [scanMids_take, List.map_take]
+    have h2 : (scanMids 0 (p.take (k + 1))).map flipSym =
+        (scanMids 0 (p.take k)).map flipSym ++
+          [flipSym (scanMid ((p.take k).foldl dangerStep 0) c)] := by
+      rw [hpc, scanMids_append]
+      simp [scanMids, List.map_append]
+    have hsplit := List.take_append_drop (k + 1) ((scanMids 0 p).map flipSym)
+    rw [h1, h2] at hsplit
+    have hAform : (scanMids 0 p).map flipSym =
+        (scanMids 0 (p.take k)).map flipSym ++
+          (flipSym (scanMid ((p.take k).foldl dangerStep 0) c) ::
+            ((scanMids 0 p).map flipSym).drop (k + 1)) := by
+      calc (scanMids 0 p).map flipSym =
+            ((scanMids 0 (p.take k)).map flipSym ++
+              [flipSym (scanMid ((p.take k).foldl dangerStep 0) c)]) ++
+              ((scanMids 0 p).map flipSym).drop (k + 1) := hsplit.symm
+        _ = (scanMids 0 (p.take k)).map flipSym ++
+              (flipSym (scanMid ((p.take k).foldl dangerStep 0) c) ::
+                ((scanMids 0 p).map flipSym).drop (k + 1)) := by
+              simp [List.append_assoc]
+    have hdrop_eq : ((scanMids 0 p).map flipSym).drop k =
+        (((scanMids 0 (p.take k)).map flipSym).drop k) ++
+          (flipSym (scanMid ((p.take k).foldl dangerStep 0) c) ::
+            ((scanMids 0 p).map flipSym).drop (k + 1)) := by
+      have h2 : ((scanMids 0 (p.take k)).map flipSym ++
+            (flipSym (scanMid ((p.take k).foldl dangerStep 0) c) ::
+              ((scanMids 0 p).map flipSym).drop (k + 1))).drop k =
+          (((scanMids 0 (p.take k)).map flipSym).drop k) ++
+            (flipSym (scanMid ((p.take k).foldl dangerStep 0) c) ::
+              ((scanMids 0 p).map flipSym).drop (k + 1)) :=
+        List.drop_append_of_le_length (by omega)
+      rw [← hAform] at h2
+      exact h2
+    have h5 : ((scanMids 0 (p.take k)).map flipSym).drop k = [] :=
+      List.drop_of_length_le (by omega)
+    rw [hdrop_eq, h5]
+    rfl
+  rw [hA_drop_head] at hscan_drop
+  simp at hscan_drop
+  exact hscan_drop
+
+
+
+/-- Dropping `length l₁ + j` cells from an append
+drops `j` cells from the second list. -/
+theorem drop_append_length_add (l₁ l₂ : List Sym) (j : Nat) :
+    (l₁ ++ l₂).drop (l₁.length + j) = l₂.drop j := by
+  induction l₁ generalizing j with
+  | nil => simp
+  | cons y ys ih =>
+    have e : (y :: ys).length + j = (ys.length + j) + 1 := by
+      rw [List.length_cons]
+      omega
+    rw [e, List.cons_append, List.drop_succ_cons]
+    exact ih j
+
+/-- Tail cell relation for scan outputs: the
+`j`-th dropped head of `(scanMids a w).map flipSym`
+is the flipped scan output of the `(j+1)`-th cell
+of `w` scanned from the fold of the first `j`
+cells. -/
+theorem scanMids_drop_head (a : Nat) (w : List Sym) (j : Nat) (c : Sym)
+    (hw : w.take (j + 1) = w.take j ++ [c]) :
+    (((scanMids a w).map flipSym).drop j).head? =
+      some (flipSym (scanMid ((w.take j).foldl dangerStep a) c)) := by
+  have hlenj : (w.take j).length = j := by
+    have h1 : (w.take (j + 1)).length = (w.take j ++ [c]).length := by rw [hw]
+    have h2 : (w.take (j + 1)).length = min (j + 1) w.length := List.length_take
+    have h3 : (w.take j ++ [c]).length = (w.take j).length + 1 := by simp
+    have h4 : (w.take j).length = min j w.length := List.length_take
+    omega
+  have hlen : ((scanMids a (w.take j)).map flipSym).length = j := by
+    rw [List.length_map, scanMids_length, hlenj]
+  have hmap_take : ((scanMids a w).map flipSym).take (j + 1) =
+      (scanMids a (w.take (j + 1))).map flipSym := by
+    rw [← List.map_take]
+    have htmp := scanMids_take a w (j + 1)
+    rw [htmp]
+  have h2 : (scanMids a (w.take (j + 1))).map flipSym =
+      (scanMids a (w.take j)).map flipSym ++
+        [flipSym (scanMid ((w.take j).foldl dangerStep a) c)] := by
+    rw [hw, scanMids_append]
+    simp [scanMids, List.map_append]
+  have hsplit := List.take_append_drop (j + 1) ((scanMids a w).map flipSym)
+  rw [hmap_take, h2] at hsplit
+  have hAform : (scanMids a w).map flipSym =
+      (scanMids a (w.take j)).map flipSym ++
+        (flipSym (scanMid ((w.take j).foldl dangerStep a) c) ::
+          ((scanMids a w).map flipSym).drop (j + 1)) := by
+    calc (scanMids a w).map flipSym =
+          ((scanMids a (w.take j)).map flipSym ++
+            [flipSym (scanMid ((w.take j).foldl dangerStep a) c)]) ++
+            ((scanMids a w).map flipSym).drop (j + 1) := hsplit.symm
+      _ = (scanMids a (w.take j)).map flipSym ++
+            (flipSym (scanMid ((w.take j).foldl dangerStep a) c) ::
+              ((scanMids a w).map flipSym).drop (j + 1)) := by
+            simp [List.append_assoc]
+  have hdrop_eq : ((scanMids a w).map flipSym).drop j =
+      (((scanMids a (w.take j)).map flipSym).drop j) ++
+        (flipSym (scanMid ((w.take j).foldl dangerStep a) c) ::
+          ((scanMids a w).map flipSym).drop (j + 1)) := by
+    have htmp : ((scanMids a (w.take j)).map flipSym ++
+          (flipSym (scanMid ((w.take j).foldl dangerStep a) c) ::
+            ((scanMids a w).map flipSym).drop (j + 1))).drop j =
+        (((scanMids a (w.take j)).map flipSym).drop j) ++
+          (flipSym (scanMid ((w.take j).foldl dangerStep a) c) ::
+            ((scanMids a w).map flipSym).drop (j + 1)) :=
+      List.drop_append_of_le_length (by omega)
+    rw [← hAform] at htmp
+    exact htmp
+  have hdropj : ((scanMids a (w.take j)).map flipSym).drop j = [] :=
+    List.drop_of_length_le (by omega)
+  rw [hdrop_eq, hdropj]
+  rfl
+
+
 end WilyCoyote.Solved
