@@ -895,4 +895,49 @@ theorem not_badConfig_tickIter_succ_of_extending (n : Nat)
               rw [hpval, e1] at hae1
               exact absurd hae1 (by decide)
 
+/-- Pattern-ful deadcopy step, fp1 hit case: a deadcopy tick whose
+alive prefix is `[s1, s2] ++ w` with first pattern at index 1 and
+a J-hit has non-bad output. -/
+theorem not_badConfig_tickWord_of_deadcopy_fp1_hit
+    (w : List Sym) (y x : Sym) (t : List Sym)
+    (hz : ∀ z ∈ (s1 :: s2 :: w) ++ y :: x :: t, z ≠ s0)
+    (halive : AliveFrom 1 w)
+    (hmiss : ∀ pre post, (scanMids 1 w).map flipSym = pre ++ post →
+      (pre.foldl dangerStep 2) ≠ 3)
+    (hdeath : dangerStep ((s1 :: s2 :: w).foldl dangerStep 0) y = 3)
+    (hhit : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) (s1 :: s2 :: w)).2.2.2.2.2.2.1 =
+      true) :
+    ¬ BadConfig (tickWord ((s1 :: s2 :: w) ++ y :: x :: t)) :=
+  not_badConfig_tickWord_of_fp1miss_hit w y x t hz halive hmiss hdeath hhit
+
+/-- fp1-miss death prefixes of length at least 5 always hit (round 45),
+so the fp1 deadcopy step closes for `|w| >= 3` unconditionally. -/
+theorem not_badConfig_tickWord_of_deadcopy_fp1_long
+    (w : List Sym) (y x : Sym) (t : List Sym)
+    (hz : ∀ z ∈ (s1 :: s2 :: w) ++ y :: x :: t, z ≠ s0)
+    (halive : AliveFrom 1 w)
+    (hmiss : ∀ pre post, (scanMids 1 w).map flipSym = pre ++ post →
+      (pre.foldl dangerStep 2) ≠ 3)
+    (hlen : 3 ≤ w.length)
+    (hdeath : dangerStep ((s1 :: s2 :: w).foldl dangerStep 0) y = 3) :
+    ¬ BadConfig (tickWord ((s1 :: s2 :: w) ++ y :: x :: t)) := by
+  have hz_w : ∀ z ∈ w, z ≠ s0 := fun z hzmem => hz z (by
+    apply List.mem_append_left
+    exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hzmem))
+  exact not_badConfig_tickWord_of_fp1miss_hit w y x t hz halive hmiss hdeath
+    (jHit_of_fp1miss_len_ge_five w hz_w halive hmiss hlen)
+
+/-- fp3-miss deadcopy step for `|w| >= 2` (pattern at index 3 with
+a long pattern-free tail): output is not bad. -/
+theorem not_badConfig_tickWord_of_deadcopy_fp3_long
+    (w : List Sym) (y x : Sym) (t : List Sym)
+    (hz : ∀ z ∈ (s1 :: s1 :: w) ++ y :: x :: t, z ≠ s0)
+    (halive : AliveFrom 2 w)
+    (hmiss : ∀ pre post, (scanMids 2 w).map flipSym = pre ++ post →
+      (pre.foldl dangerStep 1) ≠ 3)
+    (hlen : 2 ≤ w.length)
+    (hdeath : dangerStep ((s1 :: s1 :: w).foldl dangerStep 0) y = 3) :
+    ¬ BadConfig (tickWord ((s1 :: s1 :: w) ++ y :: x :: t)) :=
+  not_badConfig_tickWord_of_fp3miss w y x t hz halive hmiss hlen hdeath
+
 end WilyCoyote.Solved
