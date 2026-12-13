@@ -1851,4 +1851,44 @@ theorem ae_eq_three_of_fp0_death (p : List Sym)
   simp only [ha, hfp0, hidx, beq_iff_eq] at hall
   simp at hall
   exact hall
+/-- Collapsed fp1-nohit condition for tails ending in `[s2,s2]`:
+splits whose remaining tail `t''` has length at least 2 end in
+`[s2,s2]` and hence kill; the at most two short splits
+(`|t''| ≤ 1`) are discharged by the two hypotheses. -/
+theorem collapsed_ok_of_tail_ends_s2s2 (x : Sym) (t0 : List Sym)
+    (hshort : ∀ (bs : List Sym) (x'' : Sym) (t'' : List Sym),
+      ((s1 :: flipSym x :: (t0 ++ [s2, s2])) = bs ++ s2 :: x'' :: t'') →
+      t''.length ≤ 1 →
+      ((([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+        (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+        (∃ u s, Kills s ∧ t'' = u ++ s))) :
+    ∀ bs x'' t'',
+      (([s1, flipSym x] ++ (t0 ++ [s2, s2]))) = bs ++ s2 :: x'' :: t'' →
+      (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+      (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+      (∃ u s, Kills s ∧ t'' = u ++ s) := by
+  intro bs x'' t'' hB hfold hreg
+  by_cases hlen : t''.length ≤ 1
+  · exact hshort bs x'' t'' hB hlen hfold hreg
+  · -- |t''| ≥ 2 and t'' is a suffix of t0 ++ [s2,s2]: ends [s2,s2]
+    have hlenB := congrArg List.length hB
+    simp only [List.length_append, List.length_cons, List.length_nil] at hlenB
+    have hdrop : t'' = (t0 ++ [s2, s2]).drop (bs.length) := by
+      have e1 : ((s1 :: flipSym x :: (t0 ++ [s2, s2]))).drop (bs.length + 2) =
+          t'' := by
+        show (([s1, flipSym x] ++ (t0 ++ [s2, s2]))).drop (bs.length + 2) = t''
+        rw [hB]
+        simp [List.drop_append]
+      have e2 : ((s1 :: flipSym x :: (t0 ++ [s2, s2]))).drop (bs.length + 2) =
+          (t0 ++ [s2, s2]).drop bs.length := by
+        show (([s1, flipSym x] ++ (t0 ++ [s2, s2]))).drop (bs.length + 2) = _
+        rw [List.drop_append]
+        simp
+      rw [← e1, e2]
+    have hkle : bs.length ≤ t0.length := by omega
+    have ht'' : t'' = t0.drop bs.length ++ [s2, s2] := by
+      rw [hdrop, List.drop_append_of_le_length hkle]
+    refine ⟨[], t'', ?_, by simp⟩
+    rw [ht'']
+    exact kills_ends_s2s2_2 _
 end WilyCoyote.Solved
