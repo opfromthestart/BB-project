@@ -6165,4 +6165,28 @@ theorem tickWord_one_one_x2_prefix (t : List Sym)
   rw [hb] at h
   exact h
 
+/-- Tick output at the fp1-nohit death with `x = s1`,
+cons form: prefix `[s1, s1, s1, s1, s2]`. -/
+theorem tickWord_fp1_x1_prefix (t : List Sym) (hx : s1 ≠ s0) :
+    tickWord ([s1, s2, s1] ++ s2 :: s1 :: t) =
+      [s1, s1, s1, s1, s2] ++ t := by
+  have h := tickWord_fp1_nohit_shape s1 t hx
+  have e : flipSym s1 = s2 := rfl
+  rw [e] at h
+  calc tickWord ([s1, s2, s1] ++ s2 :: s1 :: t)
+      = [s1, s1, s1] ++ ([s1, s2] ++ t) := h
+    _ = [s1, s1, s1, s1, s2] ++ t := by simp [List.append_assoc]
+
+/-- Tick output at the fp1-nohit death with `x = s2`,
+cons form: prefix `[s1, s1, s1, s1, s1]`. -/
+theorem tickWord_fp1_x2_prefix (t : List Sym) (hx : s2 ≠ s0) :
+    tickWord ([s1, s2, s1] ++ s2 :: s2 :: t) =
+      [s1, s1, s1, s1, s1] ++ t := by
+  have h := tickWord_fp1_nohit_shape s2 t hx
+  have e : flipSym s2 = s1 := rfl
+  rw [e] at h
+  calc tickWord ([s1, s2, s1] ++ s2 :: s2 :: t)
+      = [s1, s1, s1] ++ ([s1, s1] ++ t) := h
+    _ = [s1, s1, s1, s1, s1] ++ t := by simp [List.append_assoc]
+
 end WilyCoyote.Solved
