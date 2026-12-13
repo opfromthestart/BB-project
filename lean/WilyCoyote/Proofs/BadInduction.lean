@@ -6866,4 +6866,206 @@ theorem tickWord_ends4_of_extending_fold1 (p : List Sym) (y : Sym)
   simp [List.append_assoc]
 
 
+/-- Extending fold-0 ticks (prefix length `≥ 4`)
+end with `[s2, s1, s2, s2]`: the death-step forces
+fold `p` = `2`, `y = s1`, and the scan outputs of
+`p` end with `[s2, s1]`. -/
+theorem tickWord_ends4_of_extending_fold0 (p : List Sym) (y : Sym)
+    (hz : ∀ z ∈ p ++ [y], z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 0)
+    (hp3 : 4 ≤ p.length) :
+    ∃ u, tickWord (p ++ [y]) = u ++ [s2, s1, s2, s2] := by
+  have hy0 : y ≠ s0 := hz y (by simp)
+  have hfoldle : p.foldl dangerStep 0 ≤ 2 := by
+    have hpne : p ≠ [] := by
+      cases p with
+      | nil => simp at hp3
+      | cons c p' => simp
+    obtain ⟨u, z, hu⟩ := exists_append_singleton p hpne
+    have hle := hp u z [] hu
+    have e1 : p.foldl dangerStep 0 = dangerStep (u.foldl dangerStep 0) z := by
+      rw [hu, List.foldl_append]
+      rfl
+    omega
+  have hfold2y : p.foldl dangerStep 0 = 2 ∧ y = s1 := by
+    have hcases : p.foldl dangerStep 0 = 0 ∨ p.foldl dangerStep 0 = 1 ∨
+        p.foldl dangerStep 0 = 2 := by omega
+    rcases hcases with hf | hf | hf
+    · rw [hf] at hd
+      cases y with
+      | s0 => exact absurd rfl hy0
+      | s1 => exact absurd hd (by decide)
+      | s2 => exact absurd hd (by decide)
+    · rw [hf] at hd
+      cases y with
+      | s0 => exact absurd rfl hy0
+      | s1 => exact absurd hd (by decide)
+      | s2 => exact absurd hd (by decide)
+    · refine ⟨hf, ?_⟩
+      rw [hf] at hd
+      cases y with
+      | s0 => exact absurd rfl hy0
+      | s1 => rfl
+      | s2 => exact absurd hd (by decide)
+  obtain ⟨hfold2, rfl⟩ := hfold2y
+  -- split p = q ++ [c1, c2] and classify the last output pair
+  obtain ⟨q, c1, c2, hpq⟩ : ∃ q c1 c2, p = q ++ [c1, c2] := by
+    obtain ⟨qq, z, hqq⟩ := exists_append_singleton p (by
+      cases p with
+      | nil => simp at hp3
+      | cons c p' => simp)
+    obtain ⟨q0, c1', hq0⟩ := exists_append_singleton qq (by
+      cases qq with
+      | nil =>
+        have : p.length = 1 := by
+          rw [hqq]
+          simp
+        omega
+      | cons c qq' => simp)
+    exact ⟨q0, c1', z, by rw [hqq, hq0]; simp only [List.append_assoc, List.cons_append, List.nil_append]⟩
+  have hqeq : q.foldl dangerStep 0 ≤ 2 := by
+    have h1 : AliveFrom 0 q :=
+      aliveFrom_of_append_left 0 q _ (by rw [← hpq]; exact hp)
+    have hqne : q ≠ [] := by
+      intro hq0
+      rw [hq0] at hpq
+      simp at hpq
+      rw [hpq] at hp3
+      simp at hp3
+    obtain ⟨u, z, hu⟩ := exists_append_singleton q hqne
+    have hle := h1 u z [] hu
+    have e1 : q.foldl dangerStep 0 = dangerStep (u.foldl dangerStep 0) z := by
+      rw [hu, List.foldl_append]
+      rfl
+    omega
+  have hc10 : c1 ≠ s0 := hz c1 (by rw [hpq]; simp)
+  have hc20 : c2 ≠ s0 := hz c2 (by rw [hpq]; simp)
+  have hpair : (scanMids 0 p).map flipSym =
+      ((scanMids 0 q).map flipSym) ++ [s2, s1] := by
+    have hafold : p.foldl dangerStep 0 =
+        dangerStep (dangerStep (q.foldl dangerStep 0) c1) c2 := by
+      rw [hpq, List.foldl_append]
+      rfl
+    rw [hfold2] at hafold
+    have hscan : (scanMids 0 p).map flipSym =
+        (scanMids 0 q).map flipSym ++
+          [flipSym (scanMid (q.foldl dangerStep 0) c1),
+            flipSym (scanMid (dangerStep (q.foldl dangerStep 0) c1) c2)] := by
+      rw [hpq, scanMids_append]
+      rw [List.map_append]
+      rfl
+    rw [hscan]
+    have hcq : q.foldl dangerStep 0 = 0 ∨ q.foldl dangerStep 0 = 1 ∨
+        q.foldl dangerStep 0 = 2 := by omega
+    rcases hcq with h0 | h0 | h0
+    · cases c1 with
+      | s0 => exact absurd rfl hc10
+      | s1 =>
+        cases c2 with
+        | s0 => exact absurd rfl hc20
+        | s1 =>
+          have e1 : flipSym (scanMid 0 s1) = s2 := rfl
+          have e2 : flipSym (scanMid (dangerStep 0 s1) s1) = s1 := rfl
+          rw [h0, e1, e2]
+        | s2 =>
+          rw [h0] at hafold
+          exact absurd hafold (by decide)
+      | s2 =>
+        rw [h0] at hafold
+        cases c2 with
+        | s0 => exact absurd rfl hc20
+        | s1 => exact absurd hafold (by decide)
+        | s2 => exact absurd hafold (by decide)
+    · cases c1 with
+      | s0 => exact absurd rfl hc10
+      | s1 =>
+        cases c2 with
+        | s0 => exact absurd rfl hc20
+        | s1 =>
+          rw [h0] at hafold
+          exact absurd hafold (by decide)
+        | s2 =>
+          rw [h0] at hafold
+          exact absurd hafold (by decide)
+      | s2 =>
+        cases c2 with
+        | s0 => exact absurd rfl hc20
+        | s1 =>
+          have e1 : flipSym (scanMid 1 s2) = s2 := rfl
+          have e2 : flipSym (scanMid (dangerStep 1 s2) s1) = s1 := rfl
+          rw [h0, e1, e2]
+        | s2 =>
+          rw [h0] at hafold
+          exact absurd hafold (by decide)
+    · cases c1 with
+      | s0 => exact absurd rfl hc10
+      | s1 =>
+        cases c2 with
+        | s0 => exact absurd rfl hc20
+        | s1 =>
+          rw [h0] at hafold
+          exact absurd hafold (by decide)
+        | s2 =>
+          have e1 : flipSym (scanMid 2 s1) = s2 := rfl
+          have e2 : flipSym (scanMid (dangerStep 2 s1) s2) = s1 := rfl
+          rw [h0, e1, e2]
+      | s2 =>
+        cases c2 with
+        | s0 => exact absurd rfl hc20
+        | s1 =>
+          rw [h0] at hafold
+          exact absurd hafold (by decide)
+        | s2 =>
+          rw [h0] at hafold
+          exact absurd hafold (by decide)
+  -- assemble the visit ending and apply cStep in cons form
+  have hvisit : visitWord (p ++ [s1]) =
+      ((scanMids 0 q).map flipSym) ++ [s2, s1, s2, s2] := by
+    rw [visitWord_append_single_fold0 p s1 hp hd, hpair]
+    have hscan : flipSym (scanLast (p.foldl dangerStep 0) s1) = s2 := by
+      rw [hfold2]
+      rfl
+    rw [hscan]
+    simp [List.append_assoc]
+  have hvisit2 : visitWord (p ++ [s1]) =
+      (scanMids 0 p).map flipSym ++ [s2, s2] := by
+    rw [visitWord_append_single_fold0 p s1 hp hd]
+    have hscan : flipSym (scanLast (p.foldl dangerStep 0) s1) = s2 := by
+      rw [hfold2]
+      rfl
+    rw [hscan]
+  obtain ⟨o1, o2, O'', hO⟩ : ∃ o1 o2 O'',
+      (scanMids 0 p).map flipSym = o1 :: o2 :: (O'' ++ [s2, s1]) := by
+    have hlen3 : 4 ≤ ((scanMids 0 p).map flipSym).length := by
+      have e1 : ((scanMids 0 p).map flipSym).length = p.length := by
+        simp only [List.length_map, scanMids_length (a := 0)]
+      omega
+    cases hsc : (scanMids 0 q).map flipSym with
+    | nil =>
+      rw [hsc] at hpair
+      simp only [List.nil_append] at hpair
+      have h2 := congrArg List.length hpair
+      simp only [List.length_map, scanMids_length (a := 0),
+        List.length_cons, List.length_nil] at h2
+      omega
+    | cons r1 tl =>
+      cases tl with
+      | nil =>
+        exfalso
+        have h2 := congrArg List.length hpair
+        rw [hsc] at h2
+        simp only [List.length_append, List.length_map,
+          scanMids_length (a := 0), List.length_cons, List.length_nil] at h2
+        omega
+      | cons r2 tl' =>
+        refine ⟨r1, r2, tl', ?_⟩
+        simp [hpair, hsc, List.append_assoc]
+  refine ⟨s1 :: flipSym o2 :: O'', ?_⟩
+  unfold tickWord
+  rw [hvisit2, hO]
+  show cStep (o1 :: o2 :: ((O'' ++ [s2, s1]) ++ [s2, s2])) = _
+  show s1 :: flipSym o2 :: ((O'' ++ [s2, s1]) ++ [s2, s2]) = _
+  simp [List.append_assoc]
+
 end WilyCoyote.Solved
