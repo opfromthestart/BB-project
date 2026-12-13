@@ -3895,4 +3895,60 @@ theorem notBad_tickWord_of_deadcopy_ae3_killending_iter (n : Nat)
     hz hp hd hp2 hae3
 
 
+/-- Classification of `ae = 1` deadcopy deaths at iterates:
+the death prefix is forced to be `[s1,s1]`. -/
+theorem eq_one_one_of_ae1_death_iter (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hae1 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 1) :
+    p = [s1, s1] := by
+  have hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+    rw [← hw]
+    exact tickIter_zeroFree n
+  have hz_p : ∀ z ∈ p, z ≠ s0 :=
+    fun z hzmem => hz z (List.mem_append_left _ hzmem)
+  obtain ⟨hfold2, -⟩ := death_eq_two_s2 p y x t hz hp hd
+  have hple2 : p.length ≤ 2 := ae1_length_le_two p hz_p hp hfold2 hae1
+  have hhead : ∃ r, tickIter n = s1 :: r :=
+    (tickIter_safe_of_notBad_le n Hbad).2.2.2
+  have hp2 : 2 ≤ p.length :=
+    death_position_ge_two (tickIter n) (tickIter_zeroFree n) hhead p y x t hw hp hd
+  have hlen2 : p.length = 2 := by omega
+  obtain ⟨u, v, t0, hp_eq⟩ : ∃ u v t0, p = u :: v :: t0 := by
+    cases p with
+    | nil => simp at hp2
+    | cons c1 p1 =>
+      cases p1 with
+      | nil => simp at hp2
+      | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+  have ht0 : t0 = [] := by
+    have hh := congrArg List.length hp_eq
+    simp only [List.length_cons] at hh
+    rw [hlen2] at hh
+    cases t0 with
+    | nil => rfl
+    | cons c r => simp at hh
+  subst ht0
+  have hu : u = s1 := by
+    obtain ⟨r, hr⟩ := hhead
+    rw [hr, hp_eq] at hw
+    simp only [List.cons_append, List.nil_append, List.cons.injEq] at hw
+    exact hw.1.symm
+  have hv : v = s1 := by
+    have hvmem : v ∈ p := by
+      rw [hp_eq]
+      exact List.mem_cons_of_mem _ (by simp)
+    have hvne : v ≠ s0 := hz_p v hvmem
+    cases v with
+    | s0 => exact absurd rfl hvne
+    | s1 => rfl
+    | s2 =>
+      rw [hp_eq, hu] at hfold2
+      exact absurd hfold2 (by decide)
+  rw [hp_eq, hu, hv]
+
+
 end WilyCoyote.Solved
