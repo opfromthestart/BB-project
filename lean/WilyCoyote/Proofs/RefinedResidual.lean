@@ -268,11 +268,11 @@ theorem tickIter_safe_of_miss
         (pre.foldl dangerStep 1) ≠ 3) →
       ((s1 :: flipSym x :: t).foldl dangerStep 2) = 2 →
       ¬ Dangerous (tickWord (tickIter n)))
-    (Hfree4 : ∀ (n : Nat) (y x : Sym) (t : List Sym),
-      tickIter n = [s1, s1, s1, s2] ++ y :: x :: t → False)
+    (Hfree4 : ∀ (n : Nat) (x : Sym) (t : List Sym),
+      tickIter n = [s1, s1, s1, s2] ++ s2 :: x :: t → False)
     (Hfree2 : ∀ (n : Nat) (t : List Sym),
       tickIter n = [s1, s1] ++ s2 :: s2 :: t →
-      ¬ Dangerous (tickWord (tickIter n)))
+      (([s1, s1] ++ t).foldl dangerStep 1) = 2 → False)
     (n : Nat) :
     Counter (tickIter n) ∧ ¬ Dangerous (tickIter n) ∧ tickIter n ≠ [] ∧
       (∃ r, tickIter n = s1 :: r) := by
@@ -633,7 +633,15 @@ theorem tickIter_safe_of_miss
                 pattern_free_prefix_four p
                   (fun z hzmem => hz' z (by simp [hzmem])) halive hpat hphead h4
               subst hp4
-              exact absurd (Hfree4 n y x t hw') (by simp)
+              have hy2 : y = s2 := by
+                have hfold : ([s1, s1, s1, s2] : List Sym).foldl dangerStep 0 = 2 := rfl
+                rw [hfold] at hdeath
+                cases y with
+                | s0 => exact absurd rfl (hz' s0 (by simp))
+                | s1 => simp [dangerStep] at hdeath
+                | s2 => rfl
+              subst hy2
+              exact absurd (Hfree4 n x t hw') (by simp)
             rw [hw']
             · by_cases hge6 : 6 ≤ p.length
               · exact not_dangerous_of_deadcopy_pattern_free p y x t hz'
@@ -667,8 +675,26 @@ theorem tickIter_safe_of_miss
                   · exact not_dangerous_of_deadcopy_pattern_free [s1, s1] s2 s2 t hz'
                       halive hdeath hpat hstart
                       (Or.inr ⟨rfl, Or.inr ⟨rfl, ht22⟩⟩)
-                  · have hhf := Hfree2 n t hw'
-                    rwa [hw'] at hhf
+                  · by_cases hreg2 : (([s1, s1] ++ t).foldl dangerStep 1) = 2
+                    · exact absurd (Hfree2 n t hw' hreg2) (by simp)
+                    · -- region from 1 over [s1, s1] ++ t ends ≠ 2: copied_ne_two
+                      have hdeath' : dangerStep (([s1, s1] : List Sym).foldl dangerStep 0) s2 = 3 := by
+                        simp [dangerStep]
+                      have hres := not_dangerous_tickWord_of_deadcopy_copied_ne_two
+                        [s1, s1] s2 s2 t s2 s1 [] aliveFrom_one_one hdeath'
+                        (by simp [scanMids, dangerStep, scanMid, flipSym]) (by
+                          have hfold : ([s1, s1] : List Sym).foldl dangerStep 0 = 2 := rfl
+                          rw [hfold]
+                          have hscan : scanLast 2 s2 = s2 := rfl
+                          rw [hscan]
+                          have e2 : dangerStep 1 (flipSym s1) = 1 := rfl
+                          rw [e2]
+                          have e3 : ([] ++ [flipSym s2, flipSym s2] ++ t) =
+                              ([s1, s1] ++ t) := by
+                            simp [flipSym, List.append_assoc]
+                          -- fold over [] ++ [s1, s1] ++ t from 1: defeq to hreg2's negand
+                          simpa [flipSym, dangerStep] using hreg2)
+                      exact hres
         | inr hfold =>
           exfalso
           exact hnd hfold
@@ -702,11 +728,11 @@ theorem counterSafe_of_miss
         (pre.foldl dangerStep 1) ≠ 3) →
       ((s1 :: flipSym x :: t).foldl dangerStep 2) = 2 →
       ¬ Dangerous (tickWord (tickIter n)))
-    (Hfree4 : ∀ (n : Nat) (y x : Sym) (t : List Sym),
-      tickIter n = [s1, s1, s1, s2] ++ y :: x :: t → False)
+    (Hfree4 : ∀ (n : Nat) (x : Sym) (t : List Sym),
+      tickIter n = [s1, s1, s1, s2] ++ s2 :: x :: t → False)
     (Hfree2 : ∀ (n : Nat) (t : List Sym),
       tickIter n = [s1, s1] ++ s2 :: s2 :: t →
-      ¬ Dangerous (tickWord (tickIter n))) :
+      (([s1, s1] ++ t).foldl dangerStep 1) = 2 → False) :
     Targets.CounterSafe :=
   CounterSafeFromIterates VisitWordCorrect
     (fun n => (tickIter_safe_of_miss H1 H3 Hfree4 Hfree2 n).2.1)
