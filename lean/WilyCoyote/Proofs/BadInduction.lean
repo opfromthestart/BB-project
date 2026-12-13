@@ -3668,4 +3668,72 @@ theorem notBad_tickWord_of_deadcopy_ae3_iter (n : Nat)
   exact not_badConfig_tickWord_of_deadcopy_ae3_ends22 p y x t0 hz hp hd hp2 hae3
 
 
+/-- Ae1 deadcopy residue at `p = [s1,s1]` with `x = s1`:
+the tick output is `[s1,s2,s1,s2] ++ t`, whose fold dies
+at the fourth cell; non-badness reduces to the tail
+reg/kill property `hT`. -/
+theorem notBad_tickWord_of_deadcopy_one_one_iter (n : Nat)
+    (p : List Sym) (t : List Sym)
+    (hw : tickIter n = [s1, s1] ++ s2 :: s1 :: t)
+    (hT : ∀ (x' : Sym) (t' : List Sym), t = x' :: t' →
+      (([s1, s1, flipSym x'] ++ t').foldl dangerStep 2) ≠ 2 ∨
+        (∃ u s, Kills s ∧ t' = u ++ s)) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hp : AliveFrom 0 ([s1, s1] : List Sym) := aliveFrom_one_one
+  have hd : dangerStep (([s1, s1] : List Sym).foldl dangerStep 0) s2 = 3 := by
+    decide
+  have hform : tickWord ([s1, s1] ++ s2 :: s1 :: t) =
+      [s1, s2, s1, s2] ++ t := by
+    unfold tickWord
+    rw [show visitWord ([s1, s1] ++ s2 :: s1 :: t) =
+        visitAux 0 ([s1, s1] ++ s2 :: s1 :: t) from rfl,
+      visitAux_deadcopy_shape 0 [s1, s1] s2 s1 t hp hd]
+    have e1 : (scanMids 0 [s1, s1]).map flipSym = [s2, s1] := by decide
+    rw [e1]
+    show cStep (s2 :: s1 :: ([flipSym (scanLast (([s1, s1]).foldl dangerStep 0) s2),
+      flipSym s1] ++ t)) = _
+    show s1 :: flipSym s1 :: ([flipSym (scanLast (([s1, s1]).foldl dangerStep 0) s2),
+      flipSym s1] ++ t) = _
+    have e2 : flipSym (scanLast (([s1, s1]).foldl dangerStep 0) s2) = s1 := rfl
+    have e3 : flipSym s1 = s2 := rfl
+    rw [e2, e3]
+    rfl
+  rw [hw]
+  refine not_badConfig_of_fold_three_prefix [s1, s2, s1, s2] t _ hform (by decide) ?_
+  intro pre z post o1 o2 O' hAeq hz3 hmin hO' x' t' hpost
+  cases pre with
+  | nil =>
+    simp [scanMids] at hO'
+  | cons c1 pre1 =>
+    cases pre1 with
+    | nil =>
+      simp only [List.cons_append, List.nil_append, List.cons.injEq] at hAeq
+      obtain ⟨rfl, rfl, rfl⟩ := hAeq
+      exact absurd hz3 (by decide)
+    | cons c2 pre2 =>
+      cases pre2 with
+      | nil =>
+        simp only [List.cons_append, List.nil_append, List.cons.injEq] at hAeq
+        obtain ⟨rfl, rfl, rfl, rfl⟩ := hAeq
+        exact absurd hz3 (by decide)
+      | cons c3 pre3 =>
+        cases pre3 with
+        | nil =>
+          simp only [List.cons_append, List.nil_append, List.cons.injEq] at hAeq
+          obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hAeq
+          have eouts : (scanMids 0 [s1, s2, s1]).map flipSym = [s2, s2, s1] := by
+            decide
+          rw [eouts] at hO'
+          simp only [List.cons.injEq] at hO'
+          obtain ⟨rfl, rfl, rfl⟩ := hO'
+          simp only [List.nil_append] at hpost
+          show (([s1, s1, flipSym x'] ++ t').foldl dangerStep 2) ≠ 2 ∨
+            (∃ u s, Kills s ∧ t' = u ++ s)
+          exact hT x' t' hpost
+        | cons c4 pre4 =>
+          have hlen := congrArg List.length hAeq
+          simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+          omega
+
+
 end WilyCoyote.Solved
