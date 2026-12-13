@@ -6814,4 +6814,33 @@ theorem notBadConfig_one_one_x2_tw_of_suffix (t' : List Sym)
     · exact h
 
 
+/-- Deadcopy ticks preserve the last four cells
+of the tail: if `t = t0 ++ [a, b, c, d]`, the tick
+output ends with `[a, b, c, d]`. -/
+theorem tickWord_ends4_of_deadcopy (p : List Sym) (y x a b c d : Sym)
+    (t0 : List Sym)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length) :
+    ∃ u, tickWord (p ++ y :: x :: (t0 ++ [a, b, c, d])) =
+      u ++ [a, b, c, d] := by
+  have houts2 : 2 ≤ ((scanMids 0 p).map flipSym).length := by
+    simp only [List.length_map, scanMids_length (a := 0)]
+    exact hp2
+  obtain ⟨Q, hQ, -⟩ := cStep_append_tail
+    (((scanMids 0 p).map flipSym) ++
+      [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++ t0)
+    [a, b, c, d]
+    (by
+      simp only [List.length_append, List.length_cons, List.length_nil]
+      omega)
+  refine ⟨Q, ?_⟩
+  unfold tickWord
+  rw [show visitWord (p ++ y :: x :: (t0 ++ [a, b, c, d])) =
+      visitAux 0 (p ++ y :: x :: (t0 ++ [a, b, c, d])) from rfl,
+    visitAux_deadcopy_shape 0 p y x (t0 ++ [a, b, c, d]) hp hd, ← hQ]
+  congr 1
+  simp [List.append_assoc]
+
+
 end WilyCoyote.Solved
