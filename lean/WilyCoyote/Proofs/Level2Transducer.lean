@@ -1512,7 +1512,355 @@ theorem not_badConfig_tickWord_of_one_one_hit (x : Sym) (t : List Sym)
       flipSym x] ++ t)
     hz_p hhit hmissAdj hTw
 
+set_option maxRecDepth 8192 in
+/-- Filter F6 on reachable states: `a ≤ 1`, `a2 = 2`, `ph = 2`,
+`idx ≥ 5` forces a level-2 hit (the only no-hit `a ≤ 1`, `a2 = 2`
+states have `idx ≤ 4`). -/
+theorem jGood_hit_of_fold1_large : jGoodList.all (fun s =>
+    !((s.1 == 0 || s.1 == 1) && s.2.2.1 == 2 &&
+      s.2.2.2.2.2.1 == 2 && (5 ≤ s.2.2.2.2.2.2.2.2)) ||
+      s.2.2.2.2.2.2.1) = true := rfl
+
+/-- Extraction of filter F6. -/
+theorem jHit_of_a_le_one_a2_eq_two (s : JState) (hs : s ∈ jGoodList)
+    (ha : s.1 ≤ 1) (ha2 : s.2.2.1 = 2) (hph : s.2.2.2.2.2.1 = 2)
+    (hidx : 5 ≤ s.2.2.2.2.2.2.2.2) :
+    s.2.2.2.2.2.2.1 = true := by
+  have hall := List.all_eq_true.mp jGood_hit_of_fold1_large s hs
+  have ha' : (s.1 == 0 || s.1 == 1) = true := by
+    cases h0 : s.1 with
+    | zero => rfl
+    | succ n =>
+      cases n with
+      | zero => rfl
+      | succ m => omega
+  rw [ha', ha2, hph, decide_eq_true hidx] at hall
+  simp at hall
+  exact hall
+
+/-- The `idx` component of a joint run. -/
+theorem jRun_idx (w : List Sym) (s : JState) (hsidx : s.2.2.2.2.2.2.2.2 ≤ 6) :
+    (jRun s w).2.2.2.2.2.2.2.2 =
+      min (s.2.2.2.2.2.2.2.2 + w.length) 6 := by
+  induction w generalizing s with
+  | nil =>
+    simp only [jRun, List.foldl_nil, List.length_nil, Nat.add_zero,
+      Nat.min_eq_left hsidx]
+  | cons y t ih =>
+    rw [jRun_cons]
+    have h1 : (jStep s y).2.2.2.2.2.2.2.2 =
+        min (s.2.2.2.2.2.2.2.2 + 1) 6 := rfl
+    have hle : (jStep s y).2.2.2.2.2.2.2.2 ≤ 6 := by
+      rw [h1]; omega
+    have h2 := ih (s := jStep s y) hle
+    rw [h2, h1]
+    simp only [List.length_cons]
+    omega
+
+theorem jRun_idx_init (w : List Sym) :
+    (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) w).2.2.2.2.2.2.2.2 =
+      min w.length 6 := by
+  have h := jRun_idx w (0, 0, 0, 0, 0, 0, false, 0, 0) (by decide)
+  simpa using h
+
+/-- The `d` component of a joint run is the level-1 output fold, as in
+`adRun_snd`. -/
+theorem jRun_snd (s : JState) (w : List Sym) :
+    (jRun s w).2.1 =
+      (((scanMids s.1 w).map flipSym).foldl dangerStep s.2.1) := by
+  induction w generalizing s with
+  | nil => rfl
+  | cons y t ih =>
+    have h1 : (jRun s (y :: t)).2.1 = (jRun (jStep s y) t).2.1 := rfl
+    rw [h1, ih]
+    rfl
+
+/-- A pattern cell of the `(a, d)` transducer: the output fold from
+`d` over `flipSym (scanMid a z)` reaches 3. Used to convert the
+`exists_first_pattern` disjunction into `jIsPattern`. -/
+theorem jIsPattern_true_of_ad (a d : Nat) (z : Sym)
+    (hdisj : (a = 0 ∧ d = 2 ∧ z = s1) ∨ (a = 1 ∧ d = 2 ∧ z = s2) ∨
+      (a = 2 ∧ d = 2 ∧ z = s1)) :
+    jIsPattern a d z = true := by
+  rcases hdisj with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> rfl
+
+/-- Pattern-free prefixes keep the joint `fp` component at 0: if no
+output-fold prefix from `(s.1, s.2.1)` hits 3, every step is
+pattern-free for the joint run, so `fp` never fires. -/
+theorem jRun_fp_eq_zero (w : List Sym) (s : JState)
+    (hfp : s.2.2.2.2.2.2.2.1 = 0)
+    (hpre : ∀ u v, w = u ++ v →
+      (((scanMids s.1 u).map flipSym).foldl dangerStep s.2.1) ≠ 3) :
+    (jRun s w).2.2.2.2.2.2.2.1 = 0 := by
+  induction w generalizing s with
+  | nil => exact hfp
+  | cons c w ih =>
+    have hpat : jIsPattern s.1 s.2.1 c = false := by
+      cases hpc : jIsPattern s.1 s.2.1 c with
+      | false => rfl
+      | true =>
+        have h1 := hpre [c] w rfl
+        unfold jIsPattern at hpc
+        simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hpc
+        obtain ⟨hd2, hdisj⟩ := hpc
+        have hfold1 : (((scanMids s.1 [c]).map flipSym).foldl dangerStep
+            s.2.1) = 3 := by
+          rcases hdisj with (⟨ha, rfl⟩ | ⟨ha, rfl⟩) | ⟨ha, rfl⟩
+          · rw [ha, hd2]; rfl
+          · rw [ha, hd2]; rfl
+          · rw [ha, hd2]; rfl
+        exact absurd hfold1 h1
+    have hstep : (jStep s c).2.2.2.2.2.2.2.1 = 0 := by
+      show (if s.2.2.2.2.2.2.2.1 == 0 && jIsPattern s.1 s.2.1 c
+          then min (s.2.2.2.2.2.2.2.2 + 1) 6
+          else s.2.2.2.2.2.2.2.1) = _
+      rw [hfp]
+      simp [hpat]
+    have hpre' : ∀ u v, w = u ++ v →
+        (((scanMids (jStep s c).1 u).map flipSym).foldl dangerStep
+          (jStep s c).2.1) ≠ 3 := by
+      intro u v huv
+      have h := hpre (c :: u) v (by simp only [List.cons_append, huv])
+      have hsplit : (((scanMids s.1 (c :: u)).map flipSym).foldl dangerStep
+          s.2.1) =
+          (((scanMids (dangerStep s.1 c) u).map flipSym).foldl dangerStep
+            (dangerStep s.2.1 (flipSym (scanMid s.1 c)))) := rfl
+      rw [hsplit] at h
+      exact h
+    have h1 : (jRun s (c :: w)).2.2.2.2.2.2.2.1 =
+        (jRun (jStep s c) w).2.2.2.2.2.2.2.1 := rfl
+    rw [h1]
+    exact ih (jStep s c) hstep hpre'
+
+/-- The joint `fp` component at the first pattern cell: after a
+pattern-free prefix `pre` (prefix output folds from `(0, 0)` never
+hit 3) and a pattern cell `z`, `fp` becomes `min (pre.length + 1) 6`,
+and stays there (`jRun_fp_of_ne`). -/
+theorem jRun_fp_at_pattern (pre : List Sym) (z : Sym) (post : List Sym)
+    (hpre : ∀ u v, pre = u ++ v →
+      (((scanMids 0 u).map flipSym).foldl dangerStep 0) ≠ 3)
+    (hdisj : ((adRun 0 0 pre).1 = 0 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s1) ∨
+      ((adRun 0 0 pre).1 = 1 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s2) ∨
+      ((adRun 0 0 pre).1 = 2 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s1)) :
+    (jRun (0, 0, 0, 0, 0, 0, false, 0, 0)
+      (pre ++ z :: post)).2.2.2.2.2.2.2.1 = min (pre.length + 1) 6 := by
+  have hfp0 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0)
+      pre).2.2.2.2.2.2.2.1 = 0 :=
+    jRun_fp_eq_zero pre (0, 0, 0, 0, 0, 0, false, 0, 0) rfl hpre
+  have hcomp : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre).1 = (adRun 0 0 pre).1 ∧
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre).2.1 = (adRun 0 0 pre).2 := by
+    refine ⟨?_, ?_⟩
+    · rw [jRun_fst, adRun_fst]
+    · rw [jRun_snd, adRun_snd]
+  have hpat : jIsPattern
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre).1
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre).2.1 z = true := by
+    rw [hcomp.1, hcomp.2]
+    exact jIsPattern_true_of_ad (adRun 0 0 pre).1 (adRun 0 0 pre).2 z hdisj
+  have hidx : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0)
+      pre).2.2.2.2.2.2.2.2 = min pre.length 6 := jRun_idx_init pre
+  have hstepopen : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) (pre ++ z :: post) =
+      jRun (jStep (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre) z) post := by
+    have e1 : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) (pre ++ z :: post) =
+        jRun (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre) (z :: post) := by
+      show (pre ++ z :: post).foldl jStep (0, 0, 0, 0, 0, 0, false, 0, 0) = _
+      rw [List.foldl_append]
+      rfl
+    rw [e1]
+    rfl
+  rw [hstepopen]
+  have hfp1 : (jStep (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre)
+      z).2.2.2.2.2.2.2.1 = min (pre.length + 1) 6 := by
+    show (if (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre).2.2.2.2.2.2.2.1 == 0 &&
+        jIsPattern (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre).1
+          (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre).2.1 z
+      then min ((jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre).2.2.2.2.2.2.2.2 + 1) 6
+      else (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre).2.2.2.2.2.2.2.1) = _
+    rw [hfp0, hpat, hidx]
+    simp only [beq_self_eq_true, Bool.true_and, if_true]
+    omega
+  have hne : (jStep (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) pre)
+      z).2.2.2.2.2.2.2.1 ≠ 0 := by
+    rw [hfp1]
+    omega
+  rw [jRun_fp_of_ne post _ hne, hfp1]
+
+/-- Absorbing fold from 3. -/
+theorem dangerFold_three (u : List Sym) :
+    (u.foldl dangerStep 3) = 3 := by
+  induction u with
+  | nil => rfl
+  | cons c u ih =>
+    simp only [List.foldl_cons]
+    have e : dangerStep 3 c = 3 := by cases c <;> rfl
+    rw [e]
+    exact ih
+
+/-- Late-pattern predecessor: a deadcopy tick whose first pattern
+sits at index ≥ 4 (joint `fp ≥ 5`) and whose adjusted live fold
+misses has a level-2 hit by filter F5, hence a non-bad output. -/
+theorem not_badConfig_tickWord_of_late_pattern
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hpat : ∃ pre z post, p = pre ++ z :: post ∧
+      (∀ u v, pre = u ++ v →
+        (((scanMids 0 u).map flipSym).foldl dangerStep 0) ≠ 3) ∧
+      (((adRun 0 0 pre).1 = 0 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s1) ∨
+       ((adRun 0 0 pre).1 = 1 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s2) ∨
+       ((adRun 0 0 pre).1 = 2 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s1)) ∧
+      4 ≤ pre.length)
+    (hmissAdj : ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3) :
+    ¬ BadConfig (tickWord (p ++ y :: x :: t)) := by
+  obtain ⟨pre, z, post, hp_eq, hpre, hdisj, hlen4⟩ := hpat
+  have hz_p : ∀ z ∈ p, z ≠ s0 :=
+    fun z hzmem => hz z (List.mem_append_left _ hzmem)
+  have hfold2 : p.foldl dangerStep 0 = 2 := (death_eq_two_s2 p y x t hz hp hd).1
+  have ha : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).1 = 2 := by
+    rw [jRun_fst]
+    exact hfold2
+  have ha2le : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≤ 2 := by
+    have hne3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≠ 3 := by
+      rw [jRun_a2]
+      exact hmissAdj _ [] (by simp)
+    have hle3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≤ 3 := by
+      rw [jRun_a2]
+      exact dangerFold_le_three_from2 _ 0 (by decide)
+    omega
+  have hph : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.1 = 2 := by
+    rw [jRun_ph_init]
+    have h2 : 2 ≤ p.length := by
+      rw [hp_eq]
+      simp only [List.length_append, List.length_cons]
+      omega
+    omega
+  have hfp : 5 ≤ (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.2.1 := by
+    rw [hp_eq, jRun_fp_at_pattern pre z post hpre hdisj]
+    omega
+  have hmem : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p ∈ jGoodList :=
+    jRun_mem (0, 0, 0, 0, 0, 0, false, 0, 0) jGood_init p hz_p hp
+  have hhit : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.1 = true :=
+    jHit_of_fst_eq_two_fp_ge5 _ hmem ha ha2le hph hfp
+  exact not_badConfig_tickWord_of_jHit p y x t hz_p hp hd hhit hmissAdj
+
+/-- Fold-0 ending predecessor with adjusted end 2: the alive prefix
+ends at danger state 2 (only `(2, s1)` steps to 0), so filter F2
+gives the level-2 hit. -/
+theorem not_badConfig_tickWord_of_extend_fold0_ae2
+    (p : List Sym) (y : Sym)
+    (hz : ∀ z ∈ p, z ≠ s0) (hy : y ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 0)
+    (ha2 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 2)
+    (hmissAdj : ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3) :
+    ¬ BadConfig (tickWord (p ++ [y])) := by
+  have hfoldle : p.foldl dangerStep 0 ≤ 2 :=
+    fold_le_two_of_alive p 0 (by decide) hp
+  have hfold2 : p.foldl dangerStep 0 = 2 := by
+    have hdisj : p.foldl dangerStep 0 = 0 ∨ p.foldl dangerStep 0 = 1 ∨
+        p.foldl dangerStep 0 = 2 := by omega
+    rcases hdisj with h | h | h
+    · rw [h] at hd
+      cases y with
+      | s0 => exact absurd rfl hy
+      | s1 =>
+        have e : dangerStep 0 s1 = 1 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+      | s2 =>
+        have e : dangerStep 0 s2 = 2 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+    · rw [h] at hd
+      cases y with
+      | s0 => exact absurd rfl hy
+      | s1 =>
+        have e : dangerStep 1 s1 = 2 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+      | s2 =>
+        have e : dangerStep 1 s2 = 1 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+    · exact h
+  have h2len : 2 ≤ p.length := by
+    cases p with
+    | nil =>
+      simp only [List.foldl_nil] at hfold2
+      exact absurd hfold2 (by decide)
+    | cons c p' =>
+      cases p' with
+      | nil =>
+        have hc : c ≠ s0 := hz c (by simp)
+        cases c with
+        | s0 => exact absurd rfl hc
+        | s1 =>
+          have e : (List.foldl dangerStep 0 [s1]) = 1 := rfl
+          rw [e] at hfold2
+          exact absurd hfold2 (by decide)
+        | s2 =>
+          have e : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0)
+              [s2]).2.2.1 = 1 := rfl
+          rw [e] at ha2
+          exact absurd ha2 (by decide)
+      | cons c2 p'' => simp
+  have hmem : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p ∈ jGoodList :=
+    jRun_mem (0, 0, 0, 0, 0, 0, false, 0, 0) jGood_init p hz hp
+  have hhit : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.1 = true := by
+    apply jHit_of_fst_eq_two_snd_eq_two _ hmem _ ha2 _
+    · rw [jRun_fst]; exact hfold2
+    · rw [jRun_ph_init]; omega
+  exact not_badConfig_tickWord_of_extend_fold0 p y hz hp hd hhit hmissAdj
+
+/-- Large fold-1 ending predecessor with adjusted end 2: the alive
+prefix ends at danger state 0 or 1, and with length ≥ 5 filter F6
+gives the level-2 hit. -/
+theorem not_badConfig_tickWord_of_extend_fold1_large
+    (p : List Sym) (y : Sym)
+    (hz : ∀ z ∈ p, z ≠ s0) (hy : y ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 1)
+    (ha2 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 2)
+    (hlen : 5 ≤ p.length)
+    (hmissAdj : ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3) :
+    ¬ BadConfig (tickWord (p ++ [y])) := by
+  have hfoldle : p.foldl dangerStep 0 ≤ 2 :=
+    fold_le_two_of_alive p 0 (by decide) hp
+  have hfold01 : p.foldl dangerStep 0 ≤ 1 := by
+    have hdisj : p.foldl dangerStep 0 = 0 ∨ p.foldl dangerStep 0 = 1 ∨
+        p.foldl dangerStep 0 = 2 := by omega
+    rcases hdisj with h | h | h
+    · omega
+    · omega
+    · rw [h] at hd
+      cases y with
+      | s0 => exact absurd rfl hy
+      | s1 =>
+        have e : dangerStep 2 s1 = 0 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+      | s2 =>
+        have e : dangerStep 2 s2 = 3 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+  have hmem : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p ∈ jGoodList :=
+    jRun_mem (0, 0, 0, 0, 0, 0, false, 0, 0) jGood_init p hz hp
+  have hhit : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.1 = true := by
+    apply jHit_of_a_le_one_a2_eq_two _ hmem _ ha2 _ _
+    · rw [jRun_fst]; exact hfold01
+    · rw [jRun_ph_init]; omega
+    · rw [jRun_idx_init]; omega
+  exact not_badConfig_tickWord_of_extend_fold1 p y hz hp hd hhit hmissAdj
+
 end WilyCoyote.Solved
+
 
 
 
