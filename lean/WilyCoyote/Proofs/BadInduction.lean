@@ -10306,4 +10306,349 @@ prefix case is `s2` flipped, i.e. `s1`:
 `flipSym (scanMid 1 s1) = s1`. -/
 theorem flip_scanMid_one_s1 : flipSym (scanMid 1 s1) = s1 := rfl
 
+
+/-- Appending the forced next cell: `twoOne k ++ [s2] = s2 :: oneTwo k`. -/
+theorem twoOne_append_s2 (k : Nat) : twoOne k ++ [s2] = s2 :: oneTwo k := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    show (s2 :: s1 :: twoOne k) ++ [s2] = s2 :: s1 :: s2 :: oneTwo k
+    simp only [List.cons_append]
+    rw [ih]
+
+/-- Forced alternation, word form, at `(2, 0)`:
+a pattern-free alive continuation from `(2, 0)`
+that ends at `(2, 0)` is a block repetition
+`oneTwo k`. The first cell is forced to `s1`
+(`s2` kills the danger state), moving to
+`(0, 2)`, where the next cell is forced to
+`s2` (`s1` kills the output fold); the
+two-step recursion is the induction. -/
+theorem eq_oneTwo_of_adStep_cycle_end_two_zero (u : List Sym)
+    (s : Nat × Nat) (hs : s = (2, 0) ∨ s = (0, 2))
+    (hz : ∀ z ∈ u, z ≠ s0) (halive : AliveFrom s.1 u)
+    (hd : (u.foldl adStep s).2 ≠ 3)
+    (hend : u.foldl adStep s = (2, 0)) :
+    (s = (2, 0) → ∃ k, u = oneTwo k) ∧
+      (s = (0, 2) → ∃ k, u = twoOne k ++ [s2]) := by
+  induction u generalizing s with
+  | nil =>
+    have hs20 : s = (2, 0) := by
+      cases hs with
+      | inl h => exact h
+      | inr h =>
+        exfalso
+        rw [h] at hend
+        simp at hend
+    constructor
+    · intro _
+      exact ⟨0, rfl⟩
+    · intro hs02
+      exfalso
+      rw [hs20] at hs02
+      simp at hs02
+  | cons z u ih =>
+    have hz0 : z ≠ s0 := hz z (by simp)
+    have hz' : ∀ t ∈ u, t ≠ s0 := fun t ht => hz t (by simp [ht])
+    obtain ⟨ha2, halive'⟩ := aliveFrom_cons_inv s.1 z u halive
+    have hstep : (z :: u).foldl adStep s = u.foldl adStep (adStep s z) := rfl
+    rw [hstep] at hend hd
+    cases hs with
+    | inl hs20 =>
+      subst hs20
+      have hz1 : z = s1 := by
+        cases z with
+        | s0 => exact absurd rfl hz0
+        | s1 => rfl
+        | s2 =>
+          exfalso
+          simp [dangerStep] at ha2
+      subst hz1
+      have hs' : adStep (2, 0) s1 = (0, 2) := by
+        simp [adStep, dangerStep, scanMid, flipSym]
+      rw [hs'] at hend hd
+      have halive0 : AliveFrom (0, 2).1 u := halive'
+      obtain ⟨ihE, ihO⟩ :=
+        ih (s := (0, 2)) (Or.inr rfl) hz' halive0 hd hend
+      obtain ⟨k, hk⟩ := ihO rfl
+      constructor
+      · intro _
+        refine ⟨k + 1, ?_⟩
+        rw [hk, twoOne_append_s2]
+        rfl
+      · intro hs02
+        exfalso
+        simp at hs02
+    | inr hs02 =>
+      subst hs02
+      have hz2 : z = s2 := by
+        cases z with
+        | s0 => exact absurd rfl hz0
+        | s1 =>
+          exfalso
+          have hdstep : (adStep (0, 2) s1).2 = 3 := by
+            simp [adStep, dangerStep, scanMid, flipSym]
+          have hsplit := adRun_snd (adStep (0, 2) s1).1 (adStep (0, 2) s1).2 u
+          unfold adRun at hsplit
+          rw [hdstep] at hsplit
+          apply hd
+          have hpair : (adStep (0, 2) s1) =
+              ((adStep (0, 2) s1).1, (adStep (0, 2) s1).2) := (Prod.eta _).symm
+          rw [hpair, hdstep, hsplit]
+          exact foldl_three _
+        | s2 => rfl
+      subst hz2
+      have hs' : adStep (0, 2) s2 = (2, 0) := by
+        simp [adStep, dangerStep, scanMid, flipSym]
+      rw [hs'] at hend hd
+      have halive2 : AliveFrom (2, 0).1 u := halive'
+      obtain ⟨ihE, ihO⟩ :=
+        ih (s := (2, 0)) (Or.inl rfl) hz' halive2 hd hend
+      obtain ⟨k, hk⟩ := ihE rfl
+      constructor
+      · intro hs20
+        exfalso
+        simp at hs20
+      · intro _
+        refine ⟨k, ?_⟩
+        rw [hk]
+        exact (twoOne_append_s2 k).symm
+
+
+/-- Pattern-free prefix form at a canonical ae=3
+split: a pattern-free (output fold never dies),
+alive, zero-free split prefix `pre` starting with
+`[s1, s1]` and folding to `2` is exactly
+`[s1, s1] ++ oneTwo k` for some `k`. This packages
+`adRun_pattern_free_of_one_one` (end state
+`(2, 0)`, since the danger fold is `2`, which
+excludes the odd-length `(0, 2)` ending) with the
+word-form forced alternation
+`eq_oneTwo_of_adStep_cycle_end_two_zero`. -/
+theorem pattern_free_fold_two_eq_oneOne_append_oneTwo (pre : List Sym)
+    (hz : ∀ z ∈ pre, z ≠ s0) (halive : AliveFrom 0 pre)
+    (hd : (adRun 0 0 pre).2 ≠ 3)
+    (hstart : ∃ r, pre = s1 :: s1 :: r)
+    (hpf : pre.foldl dangerStep 0 = 2) :
+    ∃ k, pre = [s1, s1] ++ oneTwo k := by
+  obtain ⟨hE, hO⟩ := adRun_pattern_free_of_one_one pre hz halive hd hstart
+  have hf1 : (adRun 0 0 pre).1 = pre.foldl dangerStep 0 := adRun_fst 0 0 pre
+  have hpar : pre.length % 2 = 0 := by
+    have hlt : pre.length % 2 < 2 := Nat.mod_lt _ (by decide)
+    by_cases hpar1 : pre.length % 2 = 1
+    · exfalso
+      have hend := hO hpar1
+      rw [hend] at hf1
+      simp only [] at hf1
+      rw [hpf] at hf1
+      exact absurd hf1 (by decide)
+    · omega
+  have hend : adRun 0 0 pre = (2, 0) := hE hpar
+  obtain ⟨r, hr⟩ := hstart
+  have hz' : ∀ z ∈ r, z ≠ s0 := by
+    intro z hzmem
+    apply hz
+    rw [hr]
+    simp [hzmem]
+  have halive' : AliveFrom 2 r := by
+    have h := halive
+    rw [hr] at h
+    obtain ⟨-, h1⟩ := aliveFrom_cons_inv 0 s1 (s1 :: r) h
+    obtain ⟨-, h2⟩ := aliveFrom_cons_inv _ s1 r h1
+    have hstep1 : dangerStep 0 s1 = 1 := rfl
+    have hstep2 : dangerStep 1 s1 = 2 := rfl
+    rw [hstep1] at h2
+    rw [hstep2] at h2
+    exact h2
+  have h15 : ∀ u : List Sym, adRun 0 0 (s1 :: s1 :: u) = u.foldl adStep (2, 0) := by
+    intro u
+    unfold adRun
+    have e1 : adStep (adStep (0, 0) s1) s1 = (2, 0) := by
+      simp [adStep, dangerStep, scanMid, flipSym]
+    simp [List.foldl_cons, e1]
+  have hd' : (r.foldl adStep (2, 0)).2 ≠ 3 := by
+    intro hd3
+    apply hd
+    rw [hr, h15]
+    exact hd3
+  have hendr : r.foldl adStep (2, 0) = (2, 0) := by
+    rw [← h15]
+    rw [← hr]
+    exact hend
+  obtain ⟨ihE, -⟩ :=
+    eq_oneTwo_of_adStep_cycle_end_two_zero r (2, 0) (Or.inl rfl) hz' halive' hd' hendr
+  obtain ⟨k, hk⟩ := ihE rfl
+  exact ⟨k, by rw [hr, hk]; rfl⟩
+
+/-- Scan outputs over `oneTwo k` from state `2`:
+the scan states alternate `2, 0`, the emitted
+cells are `s1, s2, s1, s2, …`, and flipped they
+are `twoOne k`. -/
+theorem scanMids_map_two_oneTwo (k : Nat) :
+    (scanMids 2 (oneTwo k)).map flipSym = twoOne k := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    simp only [oneTwo, scanMids]
+    have h1 : scanMid 2 s1 = s1 := rfl
+    have h2 : dangerStep 2 s1 = 0 := rfl
+    have h3 : scanMid 0 s2 = s2 := rfl
+    have h4 : dangerStep 0 s2 = 2 := rfl
+    rw [h1, h2, h3, h4]
+    simp only [List.map_cons]
+    have h5 : (scanMids 2 (oneTwo k)).map flipSym = twoOne k := ih
+    rw [h5]
+    simp [twoOne, flipSym]
+
+/-- Scan outputs at a pattern-free split prefix
+in `oneTwo` form: `(scanMids 0 ([s1, s1] ++
+oneTwo k)).map flipSym = [s2, s1] ++ twoOne k`,
+so `o1 = s2`, `o2 = s1`, `O' = twoOne k`. -/
+theorem scanMids_map_oneOne_append_oneTwo (k : Nat) :
+    (scanMids 0 ([s1, s1] ++ oneTwo k)).map flipSym =
+      [s2, s1] ++ twoOne k := by
+  have hfold : ([s1, s1] : List Sym).foldl dangerStep 0 = 2 := by
+    simp [dangerStep]
+  have hscan : scanMids 0 ([s1, s1] : List Sym) = [s1, s2] := by
+    simp [scanMids, dangerStep, scanMid, flipSym]
+  rw [scanMids_append, hfold, hscan]
+  simp only [List.map_append]
+  rw [scanMids_map_two_oneTwo]
+  simp [flipSym]
+
+/-- Folding `twoOne k` from entry `1` (the
+`entry0` at a pattern-free split, where
+`o2 = s1`): `k = 0 ↦ 1`, `k = 1 ↦ 2`, and
+`k ≥ 2 ↦ 3`. The `[s2, s1]` pair step sends
+`1 ↦ 2 ↦ 3 ↦ 3`. -/
+theorem foldl_twoOne_from_one_cases (k : Nat) :
+    (k = 0 ∧ (twoOne k).foldl dangerStep 1 = 1) ∨
+      (k = 1 ∧ (twoOne k).foldl dangerStep 1 = 2) ∨
+      (2 ≤ k ∧ (twoOne k).foldl dangerStep 1 = 3) := by
+  cases k with
+  | zero =>
+    exact Or.inl ⟨rfl, rfl⟩
+  | succ k =>
+    cases k with
+    | zero =>
+      refine Or.inr (Or.inl ⟨rfl, ?_⟩)
+      simp [twoOne, dangerStep]
+    | succ k =>
+      refine Or.inr (Or.inr ⟨by omega, ?_⟩)
+      have hpair : ∀ (x : Nat) (j : Nat),
+          x = 1 ∨ x = 2 ∨ x = 3 →
+          ((twoOne (j + 2)).foldl dangerStep x) = 3 := by
+        intro x j hx
+        induction j generalizing x with
+        | zero =>
+          cases hx with
+          | inl hx =>
+            rw [hx]
+            simp [twoOne, dangerStep]
+          | inr hx =>
+            cases hx with
+            | inl hx =>
+              rw [hx]
+              simp [twoOne, dangerStep]
+            | inr hx =>
+              rw [hx]
+              exact foldl_three _
+        | succ j ih =>
+          have hstep : (twoOne (j + 3)).foldl dangerStep x =
+              (twoOne (j + 2)).foldl dangerStep (dangerStep (dangerStep x s2) s1) := by
+            simp [twoOne, List.foldl_append]
+          rw [hstep]
+          apply ih
+          cases hx with
+          | inl hx =>
+            right
+            left
+            rw [hx]
+            decide
+          | inr hx =>
+            cases hx with
+            | inl hx =>
+              right
+              right
+              rw [hx]
+              decide
+            | inr hx =>
+              right
+              right
+              rw [hx]
+              decide
+      exact hpair 1 k (Or.inl rfl)
+
+/-- Pattern-ful split prefixes starting
+`[s1, s2, s2]`: the outputs begin
+`[s2, s2, s2, …]` (scanning `[s1, s2, s2]` from
+state `0` emits `[s1, s2, s1]` before flipping),
+so `o2 = s2`, `entry0 = dangerStep 1 s1 = 2`, and
+`O' = s2 :: (scanMids 1 r).map flipSym`. Folding
+`O'` from `2` hits `3` at the first cell
+(`dangerStep 2 s2 = 3`) and stays there
+(`foldl_three`), so `fOp = 3` unconditionally. -/
+theorem foldl_op_eq_three_of_one_two_two_prefix (r : List Sym) :
+    (((scanMids 0 (s1 :: s2 :: s2 :: r)).map flipSym) =
+      s2 :: s2 :: s2 :: (scanMids 1 r).map flipSym) ∧
+    ((s2 :: (scanMids 1 r).map flipSym).foldl dangerStep
+        (dangerStep 1 (flipSym s2)) = 3) := by
+  refine ⟨rfl, ?_⟩
+  · have hentry : dangerStep 1 (flipSym s2) = 2 := rfl
+    rw [hentry]
+    have h2 : dangerStep 2 s2 = 3 := rfl
+    simp only [List.foldl_cons, h2]
+    exact foldl_three _
+
+/-- Combined pattern-free `fOp` classification
+at a canonical ae=3 split prefix: if `pre` is
+pattern-free, alive, zero-free, starts `[s1, s1]`,
+and folds to `2`, with outputs
+`o1 :: o2 :: O'`, then either `fOp ∈ {1, 3}`
+(the entryp lemma applies) or `pre = [s1, s1, s1, s2]`
+(the unique abstract exception, excluded
+orbit-side). -/
+theorem pattern_free_fOp_cases (pre : List Sym) (o1 o2 : Sym) (O' : List Sym)
+    (hz : ∀ z ∈ pre, z ≠ s0) (halive : AliveFrom 0 pre)
+    (hd : (adRun 0 0 pre).2 ≠ 3)
+    (hstart : ∃ r, pre = s1 :: s1 :: r)
+    (hpf : pre.foldl dangerStep 0 = 2)
+    (hO : (scanMids 0 pre).map flipSym = o1 :: o2 :: O') :
+    (o2 = s1 ∧ o1 = s2 ∧
+      (O'.foldl dangerStep (dangerStep 1 (flipSym o2)) = 1 ∨
+        O'.foldl dangerStep (dangerStep 1 (flipSym o2)) = 3)) ∨
+      pre = [s1, s1, s1, s2] := by
+  obtain ⟨k, hkpre⟩ := pattern_free_fold_two_eq_oneOne_append_oneTwo pre hz halive hd hstart hpf
+  have hscan := scanMids_map_oneOne_append_oneTwo k
+  rw [hkpre] at hO
+  rw [hscan] at hO
+  have ho1 : o1 = s2 := by
+    have h := congrArg List.head? hO
+    simp at h
+    exact h.symm
+  have ho2 : o2 = s1 := by
+    have h := congrArg (fun l => l.drop 1 |>.head?) hO
+    simp at h
+    exact h.symm
+  have hO' : O' = twoOne k := by
+    have h := congrArg (fun l => l.drop 2) hO
+    simp at h
+    exact h.symm
+  rcases foldl_twoOne_from_one_cases k with ⟨hk0, hf⟩ | ⟨hk1, hf⟩ | ⟨hk2, hf⟩
+  · left
+    refine ⟨ho2, ho1, Or.inl ?_⟩
+    rw [ho2, hO']
+    have hentry : dangerStep 1 (flipSym s1) = 1 := rfl
+    rw [hentry]
+    exact hf
+  · right
+    rw [hkpre, hk1]
+    rfl
+  · left
+    refine ⟨ho2, ho1, Or.inr ?_⟩
+    rw [ho2, hO']
+    have hentry : dangerStep 1 (flipSym s1) = 1 := rfl
+    rw [hentry]
+    exact hf
+
 end WilyCoyote.Solved
