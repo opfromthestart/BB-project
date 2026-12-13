@@ -6337,4 +6337,62 @@ theorem notBadConfig_one_one_x1_tw (t : List Sym)
       · exact absurd hreg hne
       · exact hnkill hkill
 
+/-- Shallow split computation for the `x = s2`
+`[s1, s1]` death: a length-5 witness prefix over
+`[s1, s2, s1, s1, s2] ++ t'` is forced to be
+`[s1, s2, s1, s1, s2]`, with `da = 2` and region
+fold over `[s1, s2, s1] ++ [s1, flip x'] ++ t''`. -/
+theorem one_one_x2_shallow_reg (t' : List Sym)
+    (hz : ∀ z ∈ t', z ≠ s0)
+    (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+    (o1' o2' : Sym) (O'' : List Sym)
+    (hw : [s1, s2, s1, s1, s2] ++ t' = p' ++ y' :: x' :: t'')
+    (hlen : p'.length = 5)
+    (hd : dangerStep (p'.foldl dangerStep 0) y' = 3)
+    (houts : (scanMids 0 p').map flipSym = o1' :: o2' :: O'') :
+    o2' = s2 ∧ O'' = [s1, s2, s1] ∧ y' = s2 ∧
+      ((O'' ++ [flipSym (scanLast (p'.foldl dangerStep 0) y'),
+        flipSym x'] ++ t'').foldl dangerStep
+          (dangerStep 1 (flipSym o2'))) =
+        (([s1, s2, s1] ++ [s1, flipSym x'] ++ t'').foldl dangerStep 2) := by
+  have htake : p' = ([s1, s2, s1, s1, s2] ++ t').take p'.length := by
+    rw [hw]
+    exact List.take_left.symm
+  have hp' : p' = [s1, s2, s1, s1, s2] := by
+    rw [htake, hlen]
+    rfl
+  subst hp'
+  have hdrop' : y' :: x' :: t'' = t' := by
+    have h2 : y' :: x' :: t'' =
+        ([s1, s2, s1, s1, s2] ++ t').drop ([s1, s2, s1, s1, s2]).length := by
+      rw [hw]
+      exact List.drop_left.symm
+    exact h2
+  have hy'mem : y' ∈ t' := by
+    rw [← hdrop']
+    simp
+  have hfold : ([s1, s2, s1, s1, s2]).foldl dangerStep 0 = 2 := rfl
+  rw [hfold] at hd
+  have hy' : y' = s2 := by
+    cases y' with
+    | s0 => exact absurd rfl (hz s0 hy'mem)
+    | s1 =>
+      have e : dangerStep 2 s1 = 0 := rfl
+      rw [e] at hd
+      exact absurd hd (by decide)
+    | s2 => rfl
+  subst hy'
+  have houts2 : (scanMids 0 [s1, s2, s1, s1, s2]).map flipSym =
+      [s2, s2, s1, s2, s1] := rfl
+  rw [houts2] at houts
+  simp only [List.cons.injEq] at houts
+  obtain ⟨-, ho2, hO''⟩ := houts
+  subst ho2
+  subst hO''
+  have hda : dangerStep 1 (flipSym s2) = 2 := rfl
+  have hscan : flipSym (scanLast (([s1, s2, s1, s1, s2]).foldl dangerStep 0) s2) =
+      s1 := rfl
+  refine ⟨rfl, rfl, rfl, ?_⟩
+  rw [hscan, hda]
+
 end WilyCoyote.Solved
