@@ -6395,4 +6395,265 @@ theorem one_one_x2_shallow_reg (t' : List Sym)
   refine ⟨rfl, rfl, rfl, ?_⟩
   rw [hscan, hda]
 
+/-- Block transducer for alive prefixes of the
+`x = s2` tick output `[s1, s2, s1, s1, s2] ++ t'`:
+tracks fold state and the fold of scan outputs
+from state `2` (entry-state tracking). -/
+abbrev EState := Nat × Nat
+
+def eStep (st : EState) (c : Sym) : EState :=
+  (dangerStep st.1 c,
+   dangerStep st.2 (flipSym (scanMid st.1 c)))
+
+def eRun (st : EState) (w : List Sym) : EState :=
+  w.foldl eStep st
+
+/-- Reachable entry-transducer states (10 states,
+closed over all cells). -/
+def eGoodList : List EState :=
+  [(0, 2), (0, 3), (1, 2), (1, 3), (2, 0), (2, 3), (3, 0), (3, 1), (3, 2),
+   (3, 3)]
+
+theorem eGood_init : ((1, 2) : EState) ∈ eGoodList := by decide
+
+theorem eStep_mem (st : EState) (hs : st ∈ eGoodList) (c : Sym) :
+    eStep st c ∈ eGoodList := by
+  have hs' : st = (0, 2) ∨ st = (0, 3) ∨ st = (1, 2) ∨ st = (1, 3) ∨
+      st = (2, 0) ∨ st = (2, 3) ∨ st = (3, 0) ∨ st = (3, 1) ∨
+      st = (3, 2) ∨ st = (3, 3) := by
+    simpa [eGoodList] using hs
+  rcases hs' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    cases c <;> decide
+
+/-- Filter: fold state `2` occurs only with entry
+fold `0` or `3`. -/
+theorem eGood_f2 :
+    eGoodList.all (fun st => !(st.1 == 2) || st.2 == 0 || st.2 == 3) =
+      true := rfl
+
+theorem eRun_mem (st : EState) (hs : st ∈ eGoodList) (w : List Sym) :
+    eRun st w ∈ eGoodList := by
+  induction w generalizing st with
+  | nil => exact hs
+  | cons c w ih =>
+    have h1 : eRun st (c :: w) = eRun (eStep st c) w := rfl
+    rw [h1]
+    exact ih _ (eStep_mem st hs c)
+
+theorem eRun_fst (st : EState) (w : List Sym) :
+    (eRun st w).1 = w.foldl dangerStep st.1 := by
+  induction w generalizing st with
+  | nil => rfl
+  | cons c w ih =>
+    have h1 : eRun st (c :: w) = eRun (eStep st c) w := rfl
+    rw [h1, ih]
+    rfl
+
+/-- The emitted cells of the entry run are the flipped
+scan outputs of `w` from the fold state. -/
+theorem eRun_snd (st : EState) (w : List Sym) :
+    (eRun st w).2 = ((scanMids st.1 w).map flipSym).foldl dangerStep st.2 := by
+  induction w generalizing st with
+  | nil => rfl
+  | cons c w ih =>
+    have h1 : eRun st (c :: w) = eRun (eStep st c) w := rfl
+    have hscan : scanMids st.1 (c :: w) =
+        scanMid st.1 c :: scanMids (dangerStep st.1 c) w := rfl
+    rw [h1, ih, hscan]
+    rfl
+
+/-- Entry classification at alive death splits of the
+`x = s2` tick output: `da = 2` and the region fold
+equals the fold of the remaining tail from the
+entry value `x'` itself (`1` for `s1`, `2` for `s2`). -/
+theorem one_one_x2_entry_class (t' : List Sym)
+    (hz : ∀ z ∈ t', z ≠ s0)
+    (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+    (o1' o2' : Sym) (O'' : List Sym)
+    (hw : [s1, s2, s1, s1, s2] ++ t' = p' ++ y' :: x' :: t'')
+    (halive : AliveFrom 0 p')
+    (hd : dangerStep (p'.foldl dangerStep 0) y' = 3)
+    (houts : (scanMids 0 p').map flipSym = o1' :: o2' :: O'')
+    (hnohit : ∀ pre post, O'' = pre ++ post →
+      (pre.foldl dangerStep (dangerStep 1 (flipSym o2'))) ≠ 3) :
+    (x' = s1 ∧
+      ((O'' ++ [flipSym (scanLast (p'.foldl dangerStep 0) y'),
+        flipSym x'] ++ t'').foldl dangerStep
+          (dangerStep 1 (flipSym o2'))) = t''.foldl dangerStep 1) ∨
+    (x' = s2 ∧
+      ((O'' ++ [flipSym (scanLast (p'.foldl dangerStep 0) y'),
+        flipSym x'] ++ t'').foldl dangerStep
+          (dangerStep 1 (flipSym o2'))) = t''.foldl dangerStep 2) := by
+  -- membership facts for the split cells
+  have hy'mem : y' ∈ [s1, s2, s1, s1, s2] ++ t' := by
+    rw [hw]
+    exact List.mem_append_right _ List.mem_cons_self
+  have hx'mem : x' ∈ [s1, s2, s1, s1, s2] ++ t' := by
+    rw [hw]
+    exact List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hTw0 : ∀ z ∈ [s1, s2, s1, s1, s2] ++ t', z ≠ s0 := by
+    intro z hzmem
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hzmem
+    rcases hzmem with (rfl | rfl | rfl | rfl | rfl) | h
+    · decide
+    · decide
+    · decide
+    · decide
+    · decide
+    · exact hz z h
+  have hy'0 : y' ≠ s0 := hTw0 y' hy'mem
+  have hx'0 : x' ≠ s0 := hTw0 x' hx'mem
+  -- |p'| ≥ 2 and the `[s1, s2]` head form
+  have hple2 : 2 ≤ p'.length := by
+    have h1 : (scanMids 0 p').length = p'.length := scanMids_length (a := 0) p'
+    have h2 := congrArg List.length houts
+    simp only [List.length_map, List.length_cons] at h2
+    rw [h1] at h2
+    omega
+  obtain ⟨w, hp'w⟩ : ∃ w, p' = [s1, s2] ++ w := by
+    have hw2 : [s1, s2] ++ ([s1, s1, s2] ++ t') = p' ++ y' :: x' :: t'' := hw
+    rw [List.append_eq_append_iff] at hw2
+    rcases hw2 with ⟨as, has, -⟩ | ⟨bs, hbs, -⟩
+    · exact ⟨as, has⟩
+    · have hlen : p'.length + bs.length = 2 := by
+        have h := congrArg List.length hbs
+        simp only [List.length_append, List.length_cons, List.length_nil] at h
+        omega
+      cases bs with
+      | nil =>
+        have hp2 : p' = [s1, s2] := by
+          rw [List.append_nil] at hbs
+          exact hbs.symm
+        exact ⟨[], by rw [hp2]; simp⟩
+      | cons c bs' =>
+        simp only [List.length_cons] at hlen
+        omega
+  -- outputs form: o1' = o2' = s2, O'' = scan outputs of w from 1
+  have houtsform : (scanMids 0 p').map flipSym =
+      [s2, s2] ++ (scanMids 1 w).map flipSym := by
+    rw [hp'w, scanMids_append]
+    have e1 : (scanMids 0 [s1, s2]).map flipSym = [s2, s2] := rfl
+    have e2 : ([s1, s2]).foldl dangerStep 0 = 1 := rfl
+    rw [e2, List.map_append, e1]
+  rw [houtsform] at houts
+  simp only [List.cons_append, List.cons.injEq] at houts
+  obtain ⟨-, ho2', hO''⟩ := houts
+  subst ho2'
+  subst hO''
+  have hda : dangerStep 1 (flipSym s2) = 2 := rfl
+  -- fold p' = 2 and y' = s2
+  have hfoldle : p'.foldl dangerStep 0 ≤ 2 := by
+    have hp'ne : p' ≠ [] := by
+      rw [hp'w]
+      simp
+    obtain ⟨u, z, hu⟩ := exists_append_singleton p' hp'ne
+    have hle := halive u z [] hu
+    have e1 : p'.foldl dangerStep 0 = dangerStep (u.foldl dangerStep 0) z := by
+      rw [hu, List.foldl_append]
+      rfl
+    omega
+  have hfold2 : p'.foldl dangerStep 0 = 2 ∧ y' = s2 := by
+    have hcases : p'.foldl dangerStep 0 = 0 ∨ p'.foldl dangerStep 0 = 1 ∨
+        p'.foldl dangerStep 0 = 2 := by omega
+    rcases hcases with hf | hf | hf
+    · rw [hf] at hd
+      cases y' with
+      | s0 => exact absurd rfl hy'0
+      | s1 =>
+        have e : dangerStep 0 s1 = 1 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+      | s2 =>
+        have e : dangerStep 0 s2 = 2 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+    · rw [hf] at hd
+      cases y' with
+      | s0 => exact absurd rfl hy'0
+      | s1 =>
+        have e : dangerStep 1 s1 = 2 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+      | s2 =>
+        have e : dangerStep 1 s2 = 1 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+    · refine ⟨hf, ?_⟩
+      rw [hf] at hd
+      cases y' with
+      | s0 => exact absurd rfl hy'0
+      | s1 =>
+        have e : dangerStep 2 s1 = 0 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+      | s2 => rfl
+  obtain ⟨hfold2', hy'2⟩ := hfold2
+  subst hy'2
+  have hscan : flipSym (scanLast (p'.foldl dangerStep 0) s2) = s1 := by
+    rw [hfold2']
+    rfl
+  -- entry fold value via the transducer
+  have hmem : eRun ((1, 2) : EState) w ∈ eGoodList :=
+    eRun_mem _ eGood_init w
+  have hfst : (eRun ((1, 2) : EState) w).1 = 2 := by
+    rw [eRun_fst]
+    have e1 : p'.foldl dangerStep 0 = w.foldl dangerStep 1 := by
+      rw [hp'w, List.foldl_append]
+      rfl
+    rw [← e1]
+    exact hfold2'
+  have hsnd : (eRun ((1, 2) : EState) w).2 =
+      ((scanMids 1 w).map flipSym).foldl dangerStep 2 := eRun_snd _ _
+  have hall := eGood_f2
+  rw [List.all_eq_true] at hall
+  have hfilt := hall _ hmem
+  rw [hfst] at hfilt
+  have hfilt2 : (2 == 2) = false ∨ ((eRun ((1, 2) : EState) w).2 == 0) = true ∨
+      ((eRun ((1, 2) : EState) w).2 == 3) = true := by
+    have e1 : ((2 : Nat) == 2) = true := rfl
+    rw [e1] at hfilt
+    simpa using hfilt
+  have hfilt3 : (eRun ((1, 2) : EState) w).2 = 0 ∨
+      (eRun ((1, 2) : EState) w).2 = 3 := by
+    rcases hfilt2 with h | h | h
+    · exact absurd h (by decide)
+    · exact Or.inl (beq_iff_eq.mp h)
+    · exact Or.inr (beq_iff_eq.mp h)
+  clear hfilt hfilt2
+  have hsnd0 : ((scanMids 1 w).map flipSym).foldl dangerStep 2 = 0 := by
+    have hno3 : ((scanMids 1 w).map flipSym).foldl dangerStep 2 ≠ 3 := by
+      have h := hnohit ((scanMids 1 w).map flipSym) [] (by simp)
+      rw [hda] at h
+      exact h
+    rw [hsnd] at hfilt3
+    rcases hfilt3 with h | h
+    · exact h
+    · exact absurd h hno3
+  -- region fold computation
+  have hregform : (((scanMids 1 w).map flipSym) ++ [flipSym (scanLast (p'.foldl dangerStep 0) s2),
+        flipSym x'] ++ t'').foldl dangerStep (dangerStep 1 (flipSym s2)) =
+      t''.foldl dangerStep
+        (dangerStep (dangerStep
+          (((scanMids 1 w).map flipSym).foldl dangerStep 2) s1) (flipSym x')) := by
+    rw [hscan, hda, List.foldl_append, List.foldl_append]
+    rfl
+  rw [hsnd0] at hregform
+  cases x' with
+  | s0 => exact absurd rfl hx'0
+  | s1 =>
+    left
+    refine ⟨rfl, ?_⟩
+    have e1 : flipSym s1 = s2 := rfl
+    have e2 : dangerStep (dangerStep 0 s1) s2 = 1 := rfl
+    rw [e1, e2] at hregform
+    exact hregform
+  | s2 =>
+    right
+    refine ⟨rfl, ?_⟩
+    have e1 : flipSym s2 = s1 := rfl
+    have e2 : dangerStep (dangerStep 0 s1) s1 = 2 := rfl
+    rw [e1, e2] at hregform
+    exact hregform
+
+
 end WilyCoyote.Solved
