@@ -2648,4 +2648,81 @@ theorem not_badConfig_tickWord_of_deadcopy_ae3_ends22
   exact ⟨[], u ++ [s2, s2], kills_append_right _ killingTails.1 u, by simp [ht']⟩
 
 
+/-- Suffix transport: if `post ++ ([b1,b2] ++ (t0 ++ L)) =
+x' :: t'` then `t'` ends in `L`. -/
+theorem exists_append_suffix_of_cons_append (post : List Sym) (b1 b2 : Sym)
+    (t0 L : List Sym) (x' : Sym) (t' : List Sym)
+    (h : post ++ ([b1, b2] ++ (t0 ++ L)) = x' :: t') :
+    ∃ u, t' = u ++ L := by
+  have hB : post ++ ([b1, b2] ++ (t0 ++ L)) =
+      (post ++ ([b1, b2] ++ t0)) ++ L := by
+    simp [List.append_assoc]
+  rw [hB] at h
+  have hne : (post ++ ([b1, b2] ++ t0)) ≠ [] := by
+    simp
+  obtain ⟨c, u, hc⟩ : ∃ c u, (post ++ ([b1, b2] ++ t0)) = c :: u := by
+    cases hh : (post ++ ([b1, b2] ++ t0)) with
+    | nil => exact absurd hh hne
+    | cons c u => exact ⟨c, u, rfl⟩
+  rw [hc] at h
+  refine ⟨u, ?_⟩
+  have e := congrArg List.tail h
+  simpa using e.symm
+
+/-- Ae3 deadcopy discharge when the tail ends in a killing
+suffix `L`: the witness tail inherits the ending, hence kills. -/
+theorem not_badConfig_tickWord_of_deadcopy_ae3_of_kill_ending
+    (p : List Sym) (y x : Sym) (t0 L : List Sym) (hL : Kills L)
+    (hz : ∀ z ∈ p ++ y :: x :: (t0 ++ L), z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length)
+    (hae3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3) :
+    ¬ BadConfig (tickWord (p ++ y :: x :: (t0 ++ L))) := by
+  refine not_badConfig_tickWord_of_deadcopy_ae3 p y x (t0 ++ L)
+    hz hp hd hp2 hae3 ?_
+  intro pre z post o1 o2 O' _ _ _ _ x' t' hpost
+  right
+  obtain ⟨u, hu⟩ := exists_append_suffix_of_cons_append post
+    (flipSym (scanLast (p.foldl dangerStep 0) s2)) (flipSym x) t0 L x' t' hpost
+  exact ⟨[], u ++ L, kills_append_right _ hL u, by simp [hu]⟩
+
+/-- Ae3 deadcopy discharge for `[s2,s2,s1,s1,s1]`-ending tails. -/
+theorem not_badConfig_tickWord_of_deadcopy_ae3_ends22111
+    (p : List Sym) (y x : Sym) (t0 : List Sym)
+    (hz : ∀ z ∈ p ++ y :: x :: (t0 ++ [s2, s2, s1, s1, s1]), z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length)
+    (hae3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3) :
+    ¬ BadConfig (tickWord (p ++ y :: x :: (t0 ++ [s2, s2, s1, s1, s1]))) :=
+  not_badConfig_tickWord_of_deadcopy_ae3_of_kill_ending p y x t0
+    [s2, s2, s1, s1, s1] kills_two_two_one_one_one hz hp hd hp2 hae3
+
+/-- Ae3 deadcopy discharge for `[s2,s1,s1]`-ending tails. -/
+theorem not_badConfig_tickWord_of_deadcopy_ae3_ends211
+    (p : List Sym) (y x : Sym) (t0 : List Sym)
+    (hz : ∀ z ∈ p ++ y :: x :: (t0 ++ [s2, s1, s1]), z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length)
+    (hae3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3) :
+    ¬ BadConfig (tickWord (p ++ y :: x :: (t0 ++ [s2, s1, s1]))) :=
+  not_badConfig_tickWord_of_deadcopy_ae3_of_kill_ending p y x t0
+    [s2, s1, s1] kills_two_one_one hz hp hd hp2 hae3
+
+/-- Ae3 deadcopy discharge for `[s2,s2,s1,s2,s1,s1,s1]`-ending tails. -/
+theorem not_badConfig_tickWord_of_deadcopy_ae3_ends2212111
+    (p : List Sym) (y x : Sym) (t0 : List Sym)
+    (hz : ∀ z ∈ p ++ y :: x :: (t0 ++ [s2, s2, s1, s2, s1, s1, s1]), z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length)
+    (hae3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3) :
+    ¬ BadConfig
+      (tickWord (p ++ y :: x :: (t0 ++ [s2, s2, s1, s2, s1, s1, s1]))) :=
+  not_badConfig_tickWord_of_deadcopy_ae3_of_kill_ending p y x t0
+    [s2, s2, s1, s2, s1, s1, s1] kills_2212111 hz hp hd hp2 hae3
+
+
 end WilyCoyote.Solved
