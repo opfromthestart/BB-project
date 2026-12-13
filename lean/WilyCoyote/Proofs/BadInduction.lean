@@ -5600,4 +5600,43 @@ theorem notBad_tickWord_of_deadcopy_fp1nohit_full_iter (n : Nat)
       (h2cond t' rfl rfl)
 
 
+/-- Ae=3 deadcopy residue at an iterate: the r58
+closer with the first-hit reg/kill disjunction as the
+orbit hypothesis (`reg = 3` census-wide). -/
+theorem notBad_tickWord_of_deadcopy_ae3_hreg_iter (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hae3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3)
+    (hreg : ∀ (pre : List Sym) (z : Sym) (post : List Sym)
+      (o1 o2 : Sym) (O' : List Sym),
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ z :: post →
+      dangerStep (pre.foldl dangerStep 0) z = 3 →
+      (∀ u v w, jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = u ++ v :: w →
+        dangerStep (u.foldl dangerStep 0) v = 3 → pre.length ≤ u.length) →
+      (scanMids 0 pre).map flipSym = o1 :: o2 :: O' →
+      ∀ (x' : Sym) (t' : List Sym),
+        post ++ ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) =
+          x' :: t' →
+        (((O' ++
+          [flipSym (scanLast (pre.foldl dangerStep 0) z), flipSym x'] ++
+            t').foldl dangerStep (dangerStep 1 (flipSym o2))) ≠ 2 ∨
+          (∃ u s, Kills s ∧ t' = u ++ s))) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+    intro z hzm
+    apply tickIter_zeroFree n
+    rw [hw]
+    exact hzm
+  have hhead : ∃ r, tickIter n = s1 :: r :=
+    (tickIter_safe_of_notBad_le n Hbad).2.2.2
+  have hp2 : 2 ≤ p.length :=
+    death_position_ge_two (tickIter n)
+      (tickIter_zeroFree n) hhead p y x t hw hp hd
+  rw [hw]
+  exact not_badConfig_tickWord_of_deadcopy_ae3 p y x t hz hp hd hp2 hae3 hreg
+
+
 end WilyCoyote.Solved
