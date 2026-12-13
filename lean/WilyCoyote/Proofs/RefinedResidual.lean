@@ -258,7 +258,7 @@ theorem tickIter_safe_of_miss
       dangerStep ((s1 :: s2 :: w).foldl dangerStep 0) y = 3 →
       (∀ pre post, (scanMids 1 w).map flipSym = pre ++ post →
         (pre.foldl dangerStep 2) ≠ 3) →
-      ((s1 :: flipSym x :: t).foldl dangerStep 0) ≠ 3 →
+      ((s1 :: flipSym x :: t).foldl dangerStep 0) = 2 →
       ¬ Dangerous (tickWord (tickIter n)))
     (H3 : ∀ (n : Nat) (w : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = (s1 :: s1 :: w) ++ y :: x :: t →
@@ -266,7 +266,7 @@ theorem tickIter_safe_of_miss
       dangerStep ((s1 :: s1 :: w).foldl dangerStep 0) y = 3 →
       (∀ pre post, (scanMids 2 w).map flipSym = pre ++ post →
         (pre.foldl dangerStep 1) ≠ 3) →
-      ((s1 :: flipSym x :: t).foldl dangerStep 2) ≠ 3 →
+      ((s1 :: flipSym x :: t).foldl dangerStep 2) = 2 →
       ¬ Dangerous (tickWord (tickIter n)))
     (Hfree4 : ∀ (n : Nat) (y x : Sym) (t : List Sym),
       tickIter n = [s1, s1, s1, s2] ++ y :: x :: t → False)
@@ -467,15 +467,15 @@ theorem tickIter_safe_of_miss
                         (scanMids 1 post).map flipSym = pre' ++ post' →
                         (pre'.foldl dangerStep 2) ≠ 3 :=
                       fun pre' post' hpre' heq => hhit ⟨pre', post', hpre', heq⟩
-                    by_cases hreg3 : ((s1 :: flipSym x :: t).foldl dangerStep 0) = 3
+                    by_cases hreg2 : ((s1 :: flipSym x :: t).foldl dangerStep 0) = 2
+                    · exact H1 n post y x t (by rw [← hpform]; exact hw')
+                        (by rw [hpform] at halive; exact halive) (by
+                          rw [hpform] at hdeath; exact hdeath) hmiss hreg2
                     · rw [hw']
                       have hres := not_dangerous_of_fp1_miss_region post y x t
                         (by rw [hpform] at hz'; exact hz') halive1 hmiss (by
-                          rw [hpform] at hdeath; exact hdeath) hreg3
+                          rw [hpform] at hdeath; exact hdeath) hreg2
                       exact hpform.symm ▸ hres
-                    · exact H1 n post y x t (by rw [← hpform]; exact hw')
-                        (by rw [hpform] at halive; exact halive) (by
-                          rw [hpform] at hdeath; exact hdeath) hmiss hreg3
                 · -- fp = 3: pre = [s1, s1, s1], z = s1
                   have hpre3 : pre.length = 3 := by omega
                   obtain ⟨c0, c1, c2, rfl⟩ : ∃ c0 c1 c2, pre = [c0, c1, c2] := by
@@ -563,7 +563,11 @@ theorem tickIter_safe_of_miss
                             (scanMids 2 (s1 :: s1 :: post)).map flipSym = pre' ++ post' →
                             (pre'.foldl dangerStep 1) ≠ 3 :=
                           fun pre' post' hpre' hheq => hhit ⟨pre', post', hpre', hheq⟩
-                        by_cases hreg3 : ((s1 :: flipSym x :: t).foldl dangerStep 2) = 3
+                        by_cases hreg2 : ((s1 :: flipSym x :: t).foldl dangerStep 2) = 2
+                        · exact H3 n (s1 :: s1 :: post) y x t (by
+                            rw [← hpform]; exact hw') (by
+                            rw [hpform] at halive; exact halive) (by
+                            rw [hpform] at hdeath; exact hdeath) hmiss hreg2
                         · rw [hw']
                           have hres := not_dangerous_of_fp3_miss_region (s1 :: s1 :: post) y x t
                             (by
@@ -571,12 +575,8 @@ theorem tickIter_safe_of_miss
                               rw [hpform] at hzz
                               exact hzz) halive2 hmiss (by
                               simp only [List.length_cons]; omega) (by
-                              rw [hpform] at hdeath; exact hdeath) hreg3
+                              rw [hpform] at hdeath; exact hdeath) hreg2
                           exact hpform.symm ▸ hres
-                        · exact H3 n (s1 :: s1 :: post) y x t (by
-                            rw [← hpform]; exact hw') (by
-                            rw [hpform] at halive; exact halive) (by
-                            rw [hpform] at hdeath; exact hdeath) hmiss hreg3
           · -- pattern-free deadcopy tick
             have hz' : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
               intro z hzmem
@@ -692,7 +692,7 @@ theorem counterSafe_of_miss
       dangerStep ((s1 :: s2 :: w).foldl dangerStep 0) y = 3 →
       (∀ pre post, (scanMids 1 w).map flipSym = pre ++ post →
         (pre.foldl dangerStep 2) ≠ 3) →
-      ((s1 :: flipSym x :: t).foldl dangerStep 0) ≠ 3 →
+      ((s1 :: flipSym x :: t).foldl dangerStep 0) = 2 →
       ¬ Dangerous (tickWord (tickIter n)))
     (H3 : ∀ (n : Nat) (w : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = (s1 :: s1 :: w) ++ y :: x :: t →
@@ -700,7 +700,7 @@ theorem counterSafe_of_miss
       dangerStep ((s1 :: s1 :: w).foldl dangerStep 0) y = 3 →
       (∀ pre post, (scanMids 2 w).map flipSym = pre ++ post →
         (pre.foldl dangerStep 1) ≠ 3) →
-      ((s1 :: flipSym x :: t).foldl dangerStep 2) ≠ 3 →
+      ((s1 :: flipSym x :: t).foldl dangerStep 2) = 2 →
       ¬ Dangerous (tickWord (tickIter n)))
     (Hfree4 : ∀ (n : Nat) (y x : Sym) (t : List Sym),
       tickIter n = [s1, s1, s1, s2] ++ y :: x :: t → False)

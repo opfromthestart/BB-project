@@ -117,7 +117,7 @@ theorem not_dangerous_of_fp1_miss_region (w : List Sym) (y x : Sym)
     (hmiss : ∀ pre post, (scanMids 1 w).map flipSym = pre ++ post →
       (pre.foldl dangerStep 2) ≠ 3)
     (hdeath : dangerStep ((s1 :: s2 :: w).foldl dangerStep 0) y = 3)
-    (hreg : ((s1 :: flipSym x :: t).foldl dangerStep 0) = 3) :
+    (hreg : ((s1 :: flipSym x :: t).foldl dangerStep 0) ≠ 2) :
     ¬ Dangerous (tickWord ((s1 :: s2 :: w) ++ y :: x :: t)) := by
   have hz' : ∀ z ∈ w, z ≠ s0 := fun z hzmem => hz z (by simp [hzmem])
   have halive0 : AliveFrom 0 (s1 :: s2 :: w) :=
@@ -150,7 +150,7 @@ theorem not_dangerous_of_fp1_miss_region (w : List Sym) (y x : Sym)
       exact absurd hendA0 (by decide)
   have hend0 : ((scanMids 1 w).map flipSym).foldl dangerStep 2 = 0 := by
     rw [hendD0, if_pos hpar]
-  apply not_dangerous_tickWord_of_deadcopy_copied_three
+  apply not_dangerous_tickWord_of_deadcopy_copied_ne_two
     (s1 :: s2 :: w) s2 x t s2 s2 ((scanMids 1 w).map flipSym) halive0 hdeath hO
   rw [hscan_eq, List.append_assoc, List.foldl_append]
   have e2 : dangerStep 1 (flipSym s2) = 2 := rfl
@@ -168,7 +168,7 @@ theorem not_dangerous_of_fp3_miss_region (w : List Sym) (y x : Sym)
       (pre.foldl dangerStep 1) ≠ 3)
     (hlen : 2 ≤ w.length)
     (hdeath : dangerStep ((s1 :: s1 :: w).foldl dangerStep 0) y = 3)
-    (hreg : ((s1 :: flipSym x :: t).foldl dangerStep 2) = 3) :
+    (hreg : ((s1 :: flipSym x :: t).foldl dangerStep 2) ≠ 2) :
     ¬ Dangerous (tickWord ((s1 :: s1 :: w) ++ y :: x :: t)) := by
   have hz' : ∀ z ∈ w, z ≠ s0 := fun z hzmem => hz z (by simp [hzmem])
   have halive0 : AliveFrom 0 (s1 :: s1 :: w) :=
@@ -193,7 +193,7 @@ theorem not_dangerous_of_fp3_miss_region (w : List Sym) (y x : Sym)
     cases hends with
     | inl h => rw [hfoldw] at h; simp at h
     | inr h => exact h.2
-  apply not_dangerous_tickWord_of_deadcopy_copied_three
+  apply not_dangerous_tickWord_of_deadcopy_copied_ne_two
     (s1 :: s1 :: w) s2 x t s2 s1 ((scanMids 2 w).map flipSym) halive0 hdeath hO
   rw [hscan_eq, List.append_assoc, List.foldl_append]
   have e2 : dangerStep 1 (flipSym s1) = 1 := rfl

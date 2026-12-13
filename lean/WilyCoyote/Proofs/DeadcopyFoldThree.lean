@@ -103,4 +103,33 @@ theorem not_dangerous_tickWord_of_deadcopy_copied_three (p : List Sym) (y x : Sy
   rw [h01, hhits] at hdang
   exact absurd hdang (by simp)
 
+/-- Deadcopy safety by the total fold avoiding state 2: the exact
+form of the copied-region criterion — the tick is dangerous iff the
+total fold over the C-adjusted live outputs and the copied region
+ends at 2. -/
+theorem not_dangerous_tickWord_of_deadcopy_copied_ne_two (p : List Sym)
+    (y x : Sym) (t : List Sym) (o1 o2 : Sym) (O' : List Sym)
+    (hp : AliveFrom 0 p) (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hO : (scanMids 0 p).map flipSym = o1 :: o2 :: O')
+    (hends : ((O' ++ [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++ t).foldl
+      dangerStep (dangerStep 1 (flipSym o2))) ≠ 2) :
+    ¬ Dangerous (tickWord (p ++ y :: x :: t)) := by
+  have hshape := visitAux_deadcopy_shape 0 p y x t hp hd
+  have hvw : visitWord (p ++ y :: x :: t) =
+      o1 :: o2 :: (O' ++ [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++ t) := by
+    unfold visitWord
+    rw [hshape, hO]
+    simp [List.append_assoc]
+  unfold tickWord
+  rw [hvw]
+  show ¬ Dangerous (cStep (o1 :: o2 :: (O' ++
+    [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++ t)))
+  simp only [cStep]
+  intro hdang
+  unfold Dangerous dangerRun at hdang
+  simp only [List.foldl_cons, List.foldl_cons] at hdang
+  have h01 : dangerStep 0 s1 = 1 := rfl
+  rw [h01] at hdang
+  exact hends hdang
+
 end WilyCoyote.Solved
