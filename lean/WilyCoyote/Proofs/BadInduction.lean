@@ -4448,4 +4448,102 @@ theorem notBad_tickWord_of_deadcopy_ae3_ends211111111_iter (n : Nat)
     [s2, s1, s1, s1, s1, s1, s1, s1, s1] t0 kills_211111111 htform
 
 
+/-- `Inv3` for deadcopy ticks whose adjusted live word
+already folds to `3` (ae=3 or `J`-hit), with nonempty
+tail: the fold of any last‑3 prefix `u` still passes
+through the hit cell inside the adjusted word, hence
+equals `3`, contradicting `= 2`. -/
+theorem inv3_tickWord_of_deadcopy_fold3 (p : List Sym) (y x : Sym)
+    (t : List Sym)
+    (hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length)
+    (ht1 : t ≠ [])
+    (hfoldadj : (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl
+      dangerStep 0 = 3) :
+    ∀ (u : List Sym) (a b c : Sym),
+      tickWord (p ++ y :: x :: t) = u ++ [a, b, c] →
+      u.foldl dangerStep 0 = 2 → a ≠ s2 := by
+  obtain ⟨hfoldp, hy2⟩ := death_eq_two_s2 p y x t hz hp hd
+  subst hy2
+  obtain ⟨u1, v, t0, hp_eq⟩ : ∃ u1 v t0, p = u1 :: v :: t0 := by
+    cases p with
+    | nil => simp at hp2
+    | cons c1 p1 =>
+      cases p1 with
+      | nil => simp at hp2
+      | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+  have hTw : tickWord (p ++ s2 :: x :: t) =
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+        ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) := by
+    have houts : ∃ o1 o2 O', (scanMids 0 p).map flipSym = o1 :: o2 :: O' := by
+      rw [hp_eq]
+      exact ⟨flipSym (scanMid 0 u1),
+        flipSym (scanMid (dangerStep 0 u1) v),
+        (scanMids (dangerStep (dangerStep 0 u1) v) t0).map flipSym, rfl⟩
+    obtain ⟨o1, o2, O', hO⟩ := houts
+    have hadj : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p =
+        s1 :: flipSym o2 :: O' := by
+      have hO2 : (scanMids 0 p).map flipSym = o1 :: o2 :: O' := hO
+      rw [hp_eq, jAdjLive_init]
+      have ho2 : flipSym (flipSym (scanMid (dangerStep 0 u1) v)) = flipSym o2 := by
+        have e := congrArg List.tail hO2
+        rw [hp_eq] at e
+        simp only [scanMids, List.map_cons, List.tail_cons] at e
+        have e2 := congrArg List.head? e
+        simp at e2
+        exact congrArg flipSym e2
+      have hoO : (scanMids (dangerStep (dangerStep 0 u1) v) t0).map flipSym = O' := by
+        have e := congrArg List.tail (congrArg List.tail hO2)
+        rw [hp_eq] at e
+        simp only [scanMids, List.map_cons, List.tail_cons] at e
+        exact e
+      rw [ho2, hoO]
+    unfold tickWord
+    rw [show visitWord (p ++ s2 :: x :: t) =
+        visitAux 0 (p ++ s2 :: x :: t) from rfl,
+      visitAux_deadcopy_shape 0 p s2 x t hp hd, hO, hadj]
+    show cStep (o1 :: o2 :: (O' ++
+      [flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t)) = _
+    show s1 :: flipSym o2 :: (O' ++
+      [flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) = _
+    simp [List.append_assoc]
+  intro u a b c hu hfold2u _
+  have htle : 1 ≤ t.length := by
+    cases t with
+    | nil => exact absurd rfl ht1
+    | cons d r => simp
+  have hulen : (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).length ≤ u.length := by
+    have h1 := congrArg List.length hu
+    have h2 := congrArg List.length hTw
+    simp only [List.length_append, List.length_cons, List.length_nil] at h1 h2
+    have hadjlen : (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).length = p.length :=
+      jAdjLive_length _ _
+    omega
+  have heq : u ++ [a, b, c] =
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+        ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) := by
+    rw [← hu, hTw]
+  rcases List.append_eq_append_iff.mp heq with h | h
+  · obtain ⟨cs, hcs, hcs2⟩ := h
+    have hcs0 : cs = [] := by
+      have hlen := congrArg List.length hcs2
+      simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+      have : cs.length = 0 := by omega
+      exact List.length_eq_zero_iff.mp this
+    subst hcs0
+    simp only [List.append_nil] at hcs
+    have hfold3 : u.foldl dangerStep 0 = 3 := by
+      rw [← hcs]
+      exact hfoldadj
+    rw [hfold3] at hfold2u
+    exact absurd hfold2u (by decide)
+  · obtain ⟨cs, hcs, -⟩ := h
+    have hfold3 : u.foldl dangerStep 0 = 3 := by
+      rw [hcs, List.foldl_append, hfoldadj]
+      exact dangerFold_three _
+    rw [hfold3] at hfold2u
+    exact absurd hfold2u (by decide)
+
 end WilyCoyote.Solved
