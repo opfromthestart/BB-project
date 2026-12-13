@@ -10038,4 +10038,63 @@ theorem ae3_tail_fold_or_mid0 (t' : List Sym) (entry : Nat)
     exact fold_append_one_one_one_one_ne_two_of_mid03 u entry hmid03
 
 
+
+/-- Canonical (minimal) hitting split:
+strengthens `exists_split_fold_three_gen`
+with minimality of the hitting prefix,
+proved by induction picking the first hit. -/
+theorem exists_canonical_split_fold_three_gen :
+    ∀ (a : Nat), a ≠ 3 → ∀ (A : List Sym),
+    A.foldl dangerStep a = 3 →
+    ∃ pre z post, A = pre ++ z :: post ∧
+      dangerStep (pre.foldl dangerStep a) z = 3 ∧
+      (∀ u v w, A = u ++ v :: w →
+        dangerStep (u.foldl dangerStep a) v = 3 →
+        pre.length ≤ u.length) := by
+  intro a ha A
+  induction A generalizing a with
+  | nil =>
+    intro hA
+    simp only [List.foldl_nil] at hA
+    exact absurd hA ha
+  | cons c A ih =>
+    intro hA
+    by_cases hc : dangerStep a c = 3
+    · refine ⟨[], c, A, by simp, by simpa using hc, ?_⟩
+      intro u v w huv huv3
+      exact Nat.zero_le _
+    · have hA' : A.foldl dangerStep (dangerStep a c) = 3 := hA
+      obtain ⟨pre, z, post, hpost, hz3, hmin⟩ :=
+        ih (a := dangerStep a c) hc hA'
+      refine ⟨c :: pre, z, post, by simp [hpost], hz3, ?_⟩
+      intro u v w huv huv3
+      cases u with
+      | nil =>
+        simp only [List.nil_append, List.cons.injEq] at huv
+        obtain ⟨rfl, -⟩ := huv
+        exact absurd huv3 hc
+      | cons c1 u' =>
+        have hceq : c1 = c := by
+          have e := congrArg List.head? huv
+          simp at e
+          exact e.symm
+        subst hceq
+        have hmin' := hmin u' v w (by
+          have e : c1 :: A = c1 :: u' ++ v :: w := huv
+          simp only [List.cons_append, List.cons.injEq] at e
+          exact e.2) huv3
+        simp only [List.length_cons]
+        omega
+
+/-- Canonical hitting split from start 0. -/
+theorem exists_canonical_split_fold_three (A : List Sym)
+    (hA : A.foldl dangerStep 0 = 3) :
+    ∃ pre z post, A = pre ++ z :: post ∧
+      dangerStep (pre.foldl dangerStep 0) z = 3 ∧
+      (∀ u v w, A = u ++ v :: w →
+        dangerStep (u.foldl dangerStep 0) v = 3 →
+        pre.length ≤ u.length) :=
+  exists_canonical_split_fold_three_gen 0 (by decide) A hA
+
+
 end WilyCoyote.Solved
