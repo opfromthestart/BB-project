@@ -5503,4 +5503,101 @@ theorem notBad_tickWord_of_deadcopy_one_one_full_iter (n : Nat)
       (h2regk t' rfl rfl)
 
 
+/-- Fp1nohit residue at an iterate (`[s1,s2,s1] ++
+s2 :: s1 :: t`) with `t` starting `s1`: witness
+reg/kill disjunction over the concrete head
+`[s1,s1,s1,s1,s2,s1]`. -/
+theorem notBad_tickWord_fp1nohit_x1_iter (n : Nat) (t' : List Sym)
+    (hw : tickIter n = [s1, s2, s1] ++ s2 :: s1 :: (s1 :: t'))
+    (hregk : ∀ (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+      (o1' o2' : Sym) (O'' : List Sym),
+      ([s1, s1, s1, s1, s2, s1] ++ t') = p' ++ y' :: x' :: t'' →
+      AliveFrom 0 p' →
+      dangerStep (p'.foldl dangerStep 0) y' = 3 →
+      (scanMids 0 p').map flipSym = o1' :: o2' :: O'' →
+      ((O'' ++ [flipSym (scanLast (p'.foldl dangerStep 0) y'),
+        flipSym x'] ++ t'').foldl dangerStep
+          (dangerStep 1 (flipSym o2'))) ≠ 2 ∨
+        ∃ u s, Kills s ∧ t'' = u ++ s) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hTw : tickWord (tickIter n) = [s1, s1, s1, s1, s2, s1] ++ t' := by
+    rw [hw, tickWord_fp1_nohit_shape s1 (s1 :: t') (by decide)]
+    show ([s1, s1, s1] ++ ([s1, flipSym s1] ++ s1 :: t')) =
+      [s1, s1, s1, s1, s2, s1] ++ t'
+    have e3 : flipSym s1 = s2 := rfl
+    rw [e3]
+    rfl
+  rw [hTw]
+  rintro ⟨p', y', x', t'', o1', o2', O'', hw', hal', hd', houts', -, hreg', hnok⟩
+  rcases hregk p' y' x' t'' o1' o2' O'' hw' hal' hd' houts' with h1 | h2
+  · exact h1 hreg'
+  · exact hnok h2
+
+/-- Fp1nohit residue at an iterate (`[s1,s2,s1] ++
+s2 :: s2 :: t`) with `t` starting `s1`: the collapsed
+condition over the block `[s1, s1] ++ t`. -/
+theorem notBad_tickWord_fp1nohit_x2_iter (n : Nat) (t' : List Sym)
+    (hw : tickIter n = [s1, s2, s1] ++ s2 :: s2 :: (s1 :: t'))
+    (hz : ∀ z ∈ t', z ≠ s0)
+    (hcond : ∀ (bs : List Sym) (x'' : Sym) (t'' : List Sym),
+      [s1, s1] ++ (s1 :: t') = bs ++ s2 :: x'' :: t'' →
+      (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+      (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+      (∃ u s, Kills s ∧ t'' = u ++ s)) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  rw [hw]
+  exact not_badConfig_tickWord_fp1_nohit_collapsed s2 (s1 :: t') (by decide)
+    (fun z hzmem => by
+      simp only [List.mem_cons] at hzmem
+      rcases hzmem with rfl | hzm
+      · simp
+      · exact hz z hzm)
+    hcond
+
+/-- Fp1nohit residue at an iterate, both `x` cases:
+orbit tail-head fact (`t` starts with `s1`), the
+`x = s1` reg/kill disjunction, and the `x = s2`
+collapsed condition. -/
+theorem notBad_tickWord_of_deadcopy_fp1nohit_full_iter (n : Nat)
+    (x : Sym) (t : List Sym)
+    (hw : tickIter n = [s1, s2, s1] ++ s2 :: x :: t)
+    (hz : ∀ z ∈ t, z ≠ s0)
+    (hhead : ∃ t', t = s1 :: t')
+    (h1regk : ∀ (t' : List Sym), t = s1 :: t' → x = s1 →
+      ∀ (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+        (o1' o2' : Sym) (O'' : List Sym),
+        ([s1, s1, s1, s1, s2, s1] ++ t') = p' ++ y' :: x' :: t'' →
+        AliveFrom 0 p' →
+        dangerStep (p'.foldl dangerStep 0) y' = 3 →
+        (scanMids 0 p').map flipSym = o1' :: o2' :: O'' →
+        ((O'' ++ [flipSym (scanLast (p'.foldl dangerStep 0) y'),
+          flipSym x'] ++ t'').foldl dangerStep
+            (dangerStep 1 (flipSym o2'))) ≠ 2 ∨
+          ∃ u s, Kills s ∧ t'' = u ++ s)
+    (h2cond : ∀ (t' : List Sym), t = s1 :: t' → x = s2 →
+      ∀ (bs : List Sym) (x'' : Sym) (t'' : List Sym),
+        [s1, s1] ++ (s1 :: t') = bs ++ s2 :: x'' :: t'' →
+        (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+        (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+        (∃ u s, Kills s ∧ t'' = u ++ s)) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  cases x with
+  | s0 =>
+    have hz0 : ∀ z ∈ tickIter n, z ≠ s0 := tickIter_zeroFree n
+    have hmem : s0 ∈ tickIter n := by
+      rw [hw]
+      simp
+    exact ((hz0 s0 hmem) rfl).elim
+  | s1 =>
+    obtain ⟨t', ht'⟩ := hhead
+    subst ht'
+    exact notBad_tickWord_fp1nohit_x1_iter n t' hw (h1regk t' rfl rfl)
+  | s2 =>
+    obtain ⟨t', ht'⟩ := hhead
+    subst ht'
+    exact notBad_tickWord_fp1nohit_x2_iter n t' hw
+      (fun z hzmem => hz z (List.mem_cons_of_mem s1 hzmem))
+      (h2cond t' rfl rfl)
+
+
 end WilyCoyote.Solved
