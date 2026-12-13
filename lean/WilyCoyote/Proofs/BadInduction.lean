@@ -1891,4 +1891,51 @@ theorem collapsed_ok_of_tail_ends_s2s2 (x : Sym) (t0 : List Sym)
     refine ⟨[], t'', ?_, by simp⟩
     rw [ht'']
     exact kills_ends_s2s2_2 _
+/-- Unconditional collapsed fp1-nohit condition for tails
+ending in `[s2,s2]`: long splits kill; short splits have
+region fold ≠ 2 by direct computation (the only reg-2 short
+case would need the block to end in `[s2,s1]`, contradicting
+the `[s2,s2]` ending). -/
+theorem collapsed_ok_of_tail_ends_s2s2' (x : Sym) (t0 : List Sym) :
+    ∀ bs x'' t'',
+      (([s1, flipSym x] ++ (t0 ++ [s2, s2]))) = bs ++ s2 :: x'' :: t'' →
+      (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+      (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+      (∃ u s, Kills s ∧ t'' = u ++ s) := by
+  apply collapsed_ok_of_tail_ends_s2s2
+  intro bs x'' t'' hB hlen hfold hreg
+  have hlast : ([s1, flipSym x] ++ (t0 ++ [s2, s2])).getLast? = some s2 := by
+    rw [List.getLast?_append, List.getLast?_append]
+    simp [List.getLast?_cons]
+  have hsplit : bs ++ s2 :: x'' :: t'' =
+      [s1, flipSym x] ++ (t0 ++ [s2, s2]) := hB.symm
+  cases ht'' : t'' with
+  | nil =>
+    -- x'' is the last cell of the block, hence s2; reg computes to 1
+    have hx2 : x'' = s2 := by
+      have e := congrArg List.getLast? hsplit
+      rw [hlast, ht''] at e
+      simp at e
+      exact e
+    subst hx2
+    simp at hreg
+    rw [ht''] at hreg
+    exact absurd hreg (by decide)
+  | cons c t1 =>
+    cases t1 with
+    | nil =>
+      -- t'' = [c]; c is the last cell, hence s2
+      have hc2 : c = s2 := by
+        have e := congrArg List.getLast? hsplit
+        rw [hlast, ht''] at e
+        simp at e
+        exact e
+      subst hc2
+      rw [ht''] at hreg
+      cases x'' <;> exact absurd hreg (by decide)
+    | cons c2 t2 =>
+      rw [ht''] at hlen
+      simp only [List.length_cons] at hlen
+      omega
+
 end WilyCoyote.Solved
