@@ -1820,4 +1820,35 @@ theorem not_badConfig_tickWord_of_deadcopy_ae3
   exact not_badConfig_of_fold_three_prefix _ _ _
     hTw hfoldA hreg
 
+set_option maxRecDepth 8192 in
+/-- Filter F_ae3free on reachable J states: a death state
+(`a = 2`) with no first pattern yet (`fp = 0`) after at least
+5 cells has adjusted end 3. -/
+theorem jGood_ae3_of_fp0_idx : jGoodList.all (fun s =>
+    !(s.1 == 2 && s.2.2.2.2.2.2.2.1 == 0 &&
+      (5 ≤ s.2.2.2.2.2.2.2.2)) ||
+      s.2.2.1 == 3) = true := rfl
+
+/-- Pattern-free death prefixes of length at least 5 have
+adjusted end 3 (word census: |p| ≥ 5 pattern-free death
+prefixes are exactly the ae=3 family). -/
+theorem ae_eq_three_of_fp0_death (p : List Sym)
+    (hz : ∀ z ∈ p, z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hfold2 : p.foldl dangerStep 0 = 2)
+    (hfp0 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.2.1 = 0)
+    (hlen5 : 5 ≤ p.length) :
+    (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3 := by
+  have hmem : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p ∈ jGoodList :=
+    jRun_mem _ jGood_init p hz hp
+  have hall := List.all_eq_true.mp jGood_ae3_of_fp0_idx _ hmem
+  have ha : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).1 = 2 := by
+    rw [jRun_fst]
+    exact hfold2
+  have hidx : 5 ≤ (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.2.2 := by
+    rw [jRun_idx_init]
+    omega
+  simp only [ha, hfp0, hidx, beq_iff_eq] at hall
+  simp at hall
+  exact hall
 end WilyCoyote.Solved
