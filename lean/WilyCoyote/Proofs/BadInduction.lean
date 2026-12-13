@@ -6695,4 +6695,58 @@ theorem notBadConfig_one_one_x2_tw (t' : List Sym)
       (hfold2 p' y' x' t'' o1' o2' O'' hx2 hw halive hd houts hnohit)
 
 
+/-- Suffix block `[s1, s1, s2, s2]` never folds to
+`2` from any start `≤ 3` (fold values `3,3,1,3`). -/
+theorem fold_append_one_one_two_two_ne_two (u : List Sym) (a : Nat)
+    (ha : a ≤ 3) : (u ++ [s1, s1, s2, s2]).foldl dangerStep a ≠ 2 := by
+  rw [List.foldl_append]
+  have hm : u.foldl dangerStep a ≤ 3 :=
+    dangerFold_le_three_from2 u a ha
+  have hcases : u.foldl dangerStep a = 0 ∨ u.foldl dangerStep a = 1 ∨
+      u.foldl dangerStep a = 2 ∨ u.foldl dangerStep a = 3 := by omega
+  rcases hcases with h | h | h | h <;> rw [h] <;> decide
+
+/-- Suffix block `[s2, s1, s2, s2]` never folds to
+`2` from any start `≤ 3` (constant fold `3`). -/
+theorem fold_append_two_one_two_two_ne_two (u : List Sym) (a : Nat)
+    (ha : a ≤ 3) : (u ++ [s2, s1, s2, s2]).foldl dangerStep a ≠ 2 := by
+  rw [List.foldl_append]
+  have hm : u.foldl dangerStep a ≤ 3 :=
+    dangerFold_le_three_from2 u a ha
+  have hcases : u.foldl dangerStep a = 0 ∨ u.foldl dangerStep a = 1 ∨
+      u.foldl dangerStep a = 2 ∨ u.foldl dangerStep a = 3 := by omega
+  rcases hcases with h | h | h | h <;> rw [h] <;> decide
+
+/-- Suffix block `[s1, s2, s1, s1]` never folds to
+`2` from any start `≤ 3` (fold values `0,3,1,3`). -/
+theorem fold_append_one_two_one_one_ne_two (u : List Sym) (a : Nat)
+    (ha : a ≤ 3) : (u ++ [s1, s2, s1, s1]).foldl dangerStep a ≠ 2 := by
+  rw [List.foldl_append]
+  have hm : u.foldl dangerStep a ≤ 3 :=
+    dangerFold_le_three_from2 u a ha
+  have hcases : u.foldl dangerStep a = 0 ∨ u.foldl dangerStep a = 1 ∨
+      u.foldl dangerStep a = 2 ∨ u.foldl dangerStep a = 3 := by omega
+  rcases hcases with h | h | h | h <;> rw [h] <;> decide
+
+/-- Suffix block `[s1, s2, s2, s2]` never folds to
+`2` from any start `≤ 3` (fold values `1,3,3,3`). -/
+theorem fold_append_one_two_two_two_ne_two (u : List Sym) (a : Nat)
+    (ha : a ≤ 3) : (u ++ [s1, s2, s2, s2]).foldl dangerStep a ≠ 2 := by
+  rw [List.foldl_append]
+  have hm : u.foldl dangerStep a ≤ 3 :=
+    dangerFold_le_three_from2 u a ha
+  have hcases : u.foldl dangerStep a = 0 ∨ u.foldl dangerStep a = 1 ∨
+      u.foldl dangerStep a = 2 ∨ u.foldl dangerStep a = 3 := by omega
+  rcases hcases with h | h | h | h <;> rw [h] <;> decide
+
+/-- Suffix block `[s2, s1, s1, s1]` never folds to
+`2` when the mid-fold state is `2` or `3`
+(fold values from `2, 3` are both `3`). -/
+theorem fold_append_two_one_one_one_ne_two_of_mid (u : List Sym) (a : Nat)
+    (hmid : u.foldl dangerStep a = 2 ∨ u.foldl dangerStep a = 3) :
+    (u ++ [s2, s1, s1, s1]).foldl dangerStep a ≠ 2 := by
+  rw [List.foldl_append]
+  rcases hmid with h | h <;> rw [h] <;> decide
+
+
 end WilyCoyote.Solved
