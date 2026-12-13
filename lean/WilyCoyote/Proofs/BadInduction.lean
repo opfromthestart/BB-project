@@ -9663,4 +9663,24 @@ theorem not_good_of_tail0 (w : List Sym)
 
 
 
+
+/-- A length-8 bundle word at `|t| = 3`
+whose successor has a bad ending: the
+witness showing single-step bundle
+preservation fails at the predecessor
+side and that `G4/G5` candidates arise
+as tick images. -/
+theorem htbad_candidate_witness :
+    tickWord [s1, s1, s2, s1, s1, s2, s1, s1] =
+      [s1, s2, s1, s2, s1, s2, s1, s1] := by
+  decide
+
+/-- The successor of the witness ends in
+the bad form `[s2, s2, s1, s1]`. -/
+theorem htbad_candidate_witness_succ :
+    ∃ u, tickWord [s1, s2, s1, s2, s1, s2, s1, s1] =
+      u ++ [s2, s2, s1, s1] := by
+  exact ⟨[s1, s1, s1, s1], by decide⟩
+
+
 end WilyCoyote.Solved
