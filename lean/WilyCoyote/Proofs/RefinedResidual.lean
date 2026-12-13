@@ -19,6 +19,7 @@ import WilyCoyote.Proofs.AdjCycle
 import WilyCoyote.Proofs.AdjMissFp3
 import WilyCoyote.Proofs.MissRegion
 import WilyCoyote.Proofs.KillsIff2
+import WilyCoyote.Proofs.TickIterLength
 /-!
 # First death patterns, and the pattern-ful case reduced to misses
 
@@ -43,6 +44,352 @@ Machine facts originate from the Busy Beaver Challenge community
 namespace WilyCoyote.Solved
 
 open WilyCoyote Sym
+
+/-- Death from a live state on a nonzero cell forces state `2`, cell `s2`. -/
+theorem dangerStep_eq_three_imp (a : Nat) (y : Sym) (ha : a ≤ 2) (hy : y ≠ s0)
+    (h : dangerStep a y = 3) : a = 2 ∧ y = s2 := by
+  cases y with
+  | s0 => exact absurd rfl hy
+  | s1 =>
+    cases a with
+    | zero => simp [dangerStep] at h
+    | succ n =>
+      cases n with
+      | zero => simp [dangerStep] at h
+      | succ n =>
+        cases n with
+        | zero => simp [dangerStep] at h
+        | succ _ => omega
+  | s2 =>
+    cases a with
+    | zero => simp [dangerStep] at h
+    | succ n =>
+      cases n with
+      | zero => simp [dangerStep] at h
+      | succ n =>
+        cases n with
+        | zero => exact ⟨rfl, rfl⟩
+        | succ _ => omega
+
+/-- A bad deadcopy configuration: the visit dies mid-word, the
+C-adjusted live fold misses state `3` on every prefix, the copied
+region fold ends at `2`, and the copied tail carries no killing
+suffix. The miss hypotheses `H1`/`H3`/`Hfree2` below are exactly the
+bad configurations of the respective pattern shapes. -/
+def BadConfig (w : List Sym) : Prop :=
+  ∃ p y x t o1 o2 O',
+    w = p ++ y :: x :: t ∧
+    AliveFrom 0 p ∧
+    dangerStep (p.foldl dangerStep 0) y = 3 ∧
+    (scanMids 0 p).map flipSym = o1 :: o2 :: O' ∧
+    (∀ pre post, O' = pre ++ post →
+      (pre.foldl dangerStep (dangerStep 1 (flipSym o2))) ≠ 3) ∧
+    ((O' ++ [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++ t).foldl
+      dangerStep (dangerStep 1 (flipSym o2))) = 2 ∧
+    (¬ ∃ u s, Kills s ∧ t = u ++ s)
+
+/-- The starting word `[s1, s2, s2]` is not a bad configuration: its
+only possible alive prefixes are `[]` and `[s1]`, neither of which
+dies. -/
+theorem not_badConfig_start : ¬ BadConfig [s1, s2, s2] := by
+  rintro ⟨p, y, x, t, o1, o2, O', hw, halive, hd, -⟩
+  have hlen : p.length ≤ 1 := by
+    have h2 := congrArg List.length hw
+    simp at h2
+    omega
+  have hfold : p.foldl dangerStep 0 ≤ 2 := fold_le_two_of_alive p 0 (by simp) halive
+  have hymem : y ∈ p ++ y :: x :: t := by simp
+  rw [← hw] at hymem
+  have hy0 : y ≠ s0 := by
+    simp at hymem
+    rcases hymem with rfl | rfl | rfl <;> simp
+  have hkey := dangerStep_eq_three_imp (p.foldl dangerStep 0) y hfold hy0 hd
+  obtain ⟨hfold2, hy2⟩ := hkey
+  subst hy2
+  cases p with
+  | nil => simp at hfold2
+  | cons c p' =>
+    cases p' with
+    | nil =>
+      simp at hw
+      obtain ⟨rfl, rfl, -⟩ := hw
+      simp [dangerStep] at hfold2
+    | cons _ _ => simp at hlen
+
+/-- `cStep` on a word with at least two cells before the tail only
+rewrites the head pair; the tail survives. -/
+theorem cStep_append_tail (H t : List Sym) (hH : 2 ≤ H.length) :
+    ∃ Q, cStep (H ++ t) = Q ++ t ∧ Q.length = H.length := by
+  cases H with
+  | nil => simp at hH
+  | cons a H =>
+    cases H with
+    | nil => simp at hH
+    | cons b r =>
+      exact ⟨s1 :: flipSym b :: r, by simp [cStep], by simp⟩
+
+/-- Killing-suffix inheritance along a deadcopy tick: if the input
+copied tail has a killing suffix and the output alive prefix is no
+longer than the input alive prefix, then the output copied tail
+still has a killing suffix (the input tail is a suffix of it), so
+the output is not bad. -/
+theorem not_badConfig_tickWord_of_deadcopy_inherit
+    (p : List Sym) (y x : Sym) (t : List Sym) (u s : List Sym)
+    (hp : AliveFrom 0 p) (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hs : Kills s) (ht : t = u ++ s)
+    (p2 : List Sym) (y2 x2 : Sym) (t2 : List Sym)
+    (hw2 : tickWord (p ++ y :: x :: t) = p2 ++ y2 :: x2 :: t2)
+    (hp2 : AliveFrom 0 p2)
+    (hd2 : dangerStep (p2.foldl dangerStep 0) y2 = 3)
+    (hlen2 : p2.length ≤ p.length) :
+    ¬ BadConfig (tickWord (p ++ y :: x :: t)) := by
+  rintro ⟨p', y', x', t', o1, o2, O', hw', halive', hdeath', -, -, -, hnokill⟩
+  -- the output alive prefix is unique: the bad witness p' equals p2
+  have hp'eq : p' = p2 := by
+    have heq : p' ++ (y' :: x' :: t') = p2 ++ (y2 :: x2 :: t2) := by
+      rw [← hw', ← hw2]
+    rcases (List.append_eq_append_iff.mp heq) with h | h
+    · obtain ⟨as, hQ, hB⟩ := h
+      cases as with
+      | nil =>
+        simp at hQ
+        exact hQ.symm
+      | cons z as' =>
+        exfalso
+        have hz : z = y' := by
+          have e := congrArg List.head? hB
+          simp at e
+          exact e.symm
+        have hle := hp2 p' z as' (by rw [hQ])
+        rw [hz] at hle
+        omega
+    · obtain ⟨bs, hA, hC⟩ := h
+      cases bs with
+      | nil =>
+        simp at hA
+        exact hA
+      | cons z bs' =>
+        exfalso
+        have hz : z = y2 := by
+          have e := congrArg List.head? hC
+          simp at e
+          exact e.symm
+        have hle := halive' p2 z bs' (by rw [hA])
+        rw [hz] at hle
+        omega
+  have hshape := visitAux_deadcopy_shape 0 p y x t hp hd
+  have hvw : visitWord (p ++ y :: x :: t) =
+      (scanMids 0 p).map flipSym ++
+        [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++ t := hshape
+  have hOO : ((scanMids 0 p).map flipSym).length = p.length := by
+    rw [List.length_map, scanMids_length]
+  have hHlen : 2 ≤ ((scanMids 0 p).map flipSym ++
+      [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).length := by
+    simp [hOO]
+  obtain ⟨Q, hQ, hQlen⟩ := cStep_append_tail
+    ((scanMids 0 p).map flipSym ++
+      [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]) t hHlen
+  have htw : tickWord (p ++ y :: x :: t) = Q ++ t := by
+    unfold tickWord
+    rw [hvw]
+    have e : (scanMids 0 p).map flipSym ++
+        [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++ t =
+        ((scanMids 0 p).map flipSym ++
+          [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]) ++ t := by
+      simp [List.append_assoc]
+    rw [e]
+    exact hQ
+  have hlenQ : Q.length = p.length + 2 := by
+    rw [hQlen]
+    simp [hOO]
+  have happ : p' ++ (y' :: x' :: t') = Q ++ t := by
+    have e1 : tickWord (p ++ y :: x :: t) = p' ++ y' :: x' :: t' := hw'.symm ▸ rfl
+    rw [htw] at e1
+    exact e1.symm
+  have hp'len2 : p'.length + 2 ≤ Q.length := by
+    rw [hp'eq]
+    omega
+  obtain ⟨v, hv⟩ : ∃ v, (y' :: x' :: t') = v ++ t := by
+    rcases (List.append_eq_append_iff.mp happ) with h1 | h2
+    · obtain ⟨as, -, hB⟩ := h1
+      exact ⟨as, hB⟩
+    · obtain ⟨bs, hA, hC⟩ := h2
+      have hlenA : p'.length = Q.length + bs.length := by
+        have e := congrArg List.length hA
+        simp only [List.length_append] at e
+        exact e
+      have hb0 : bs.length = 0 := by omega
+      have hbs : bs = [] := by
+        cases bs with
+        | nil => rfl
+        | cons _ _ => simp at hb0
+      refine ⟨[], ?_⟩
+      simp only [List.nil_append]
+      rw [hbs] at hC
+      simp at hC
+      exact hC.symm
+  have ht' : ∃ u', t' = u' ++ s := by
+    have hv2 : (y' :: x' :: t') = v ++ (u ++ s) := by rw [hv, ht]
+    have hlenv : v.length + t.length = t'.length + 2 := by
+      have e := congrArg List.length hv
+      simp only [List.length_append, List.length_cons] at e
+      omega
+    have htlen : t.length = u.length + s.length := by
+      rw [ht]; simp
+    have hapos : (p' ++ y' :: x' :: t').length = (Q ++ t).length := by rw [happ]
+    simp only [List.length_append, List.length_cons] at hapos
+    have ht'len : t.length ≤ t'.length := by omega
+    have hle2 : (u ++ s).length ≤ t'.length := by
+      have e2 : (u ++ s).length = u.length + s.length := by simp
+      omega
+    have h1 := hv2
+    have e : (y' :: x' :: t') = [y', x'] ++ t' := rfl
+    rw [e] at h1
+    rcases (List.append_eq_append_iff.mp h1) with h2 | h3
+    · obtain ⟨as, -, hB⟩ := h2
+      exact ⟨as ++ u, by rw [hB, List.append_assoc]⟩
+    · obtain ⟨bs, hA, hC⟩ := h3
+      have hlenA : (2 : Nat) = v.length + bs.length := by
+        have ee := congrArg List.length hA
+        simp only [List.length_append, List.length_cons, List.length_nil] at ee
+        omega
+      have hlenC : (u.length + s.length) = bs.length + t'.length := by
+        have ee := congrArg List.length hC
+        simp only [List.length_append] at ee
+        exact ee
+      have hlen2 : (u ++ s).length = u.length + s.length := by simp
+      have hf : u.length + s.length ≤ t'.length := by omega
+      have hfbs : bs.length = 0 := by omega
+      have hbs : bs = [] := by
+        cases bs with
+        | nil => rfl
+        | cons _ _ => simp at hfbs
+      rw [hbs] at hC
+      simp at hC
+      exact ⟨u, hC.symm⟩
+  obtain ⟨u', hu'⟩ := ht'
+  exact hnokill ⟨u', s, hs, hu'⟩
+
+/-- Bridge: an H1-configuration (index-1 pattern, adjusted miss,
+region fold ending at `2`, no killing suffix in the tail) is a bad
+configuration. -/
+theorem badConfig_of_fp1 (w : List Sym) (y x : Sym) (t : List Sym)
+    (hz : ∀ z ∈ (s1 :: s2 :: w) ++ y :: x :: t, z ≠ s0)
+    (halive : AliveFrom 1 w)
+    (hmiss : ∀ pre post, (scanMids 1 w).map flipSym = pre ++ post →
+      (pre.foldl dangerStep 2) ≠ 3)
+    (hdeath : dangerStep ((s1 :: s2 :: w).foldl dangerStep 0) y = 3)
+    (hreg : ((s1 :: flipSym x :: t).foldl dangerStep 0) = 2)
+    (hnokill : ¬ ∃ u s, Kills s ∧ t = u ++ s) :
+    BadConfig ((s1 :: s2 :: w) ++ y :: x :: t) := by
+  have hz' : ∀ z ∈ w, z ≠ s0 := fun z hzmem => hz z (by simp [hzmem])
+  have halive0 : AliveFrom 0 (s1 :: s2 :: w) :=
+    aliveFrom_extend2 s1 s2 w 0 (by decide) (by decide) halive
+  obtain ⟨hfold2, hy2⟩ := death_eq_two_s2 (s1 :: s2 :: w) y x t hz halive0 hdeath
+  subst hy2
+  have hscan_eq : scanLast ((s1 :: s2 :: w).foldl dangerStep 0) s2 = s2 := by
+    rw [hfold2]
+    rfl
+  have hO : (scanMids 0 (s1 :: s2 :: w)).map flipSym =
+      s2 :: s2 :: (scanMids 1 w).map flipSym := by
+    have e : scanMids 0 (s1 :: s2 :: w) =
+        scanMids 0 [s1, s2] ++ scanMids 1 w := by
+      show scanMids 0 ([s1, s2] ++ w) = _
+      rw [scanMids_append]
+      rfl
+    rw [e]
+    simp [scanMids, dangerStep, scanMid, flipSym]
+  have hne : w ≠ [] := by
+    intro hw
+    subst hw
+    simp [dangerStep] at hfold2
+  obtain ⟨hendA0, hendD0⟩ := adj_cycle_from_one_two w hz' halive hmiss hne
+  have hfoldw : w.foldl dangerStep 1 = 2 := hfold2
+  have hpar : (w.length + 0) % 2 = 1 := by
+    rw [hfoldw] at hendA0
+    by_cases hpar : (w.length + 0) % 2 = 1
+    · exact hpar
+    · rw [if_neg hpar] at hendA0
+      exact absurd hendA0 (by decide)
+  have hend0 : ((scanMids 1 w).map flipSym).foldl dangerStep 2 = 0 := by
+    rw [hendD0, if_pos hpar]
+  refine ⟨s1 :: s2 :: w, s2, x, t, s2, s2, (scanMids 1 w).map flipSym,
+    rfl, halive0, hdeath, hO, ?_, ?_, hnokill⟩
+  · intro pre post hpre
+    have e2 : dangerStep 1 (flipSym s2) = 2 := rfl
+    rw [e2]
+    exact hmiss pre post hpre
+  · rw [hscan_eq, List.append_assoc, List.foldl_append]
+    have e2 : dangerStep 1 (flipSym s2) = 2 := rfl
+    rw [e2, hend0]
+    have e3 : [flipSym s2, flipSym x] ++ t = s1 :: flipSym x :: t := rfl
+    rw [e3]
+    exact hreg
+
+/-- Bridge: an H3-configuration (index-3 pattern, adjusted miss,
+region fold ending at `2`, no killing suffix in the tail) is a bad
+configuration. -/
+theorem badConfig_of_fp3 (w : List Sym) (y x : Sym) (t : List Sym)
+    (hz : ∀ z ∈ (s1 :: s1 :: w) ++ y :: x :: t, z ≠ s0)
+    (halive : AliveFrom 2 w)
+    (hmiss : ∀ pre post, (scanMids 2 w).map flipSym = pre ++ post →
+      (pre.foldl dangerStep 1) ≠ 3)
+    (hlen : 2 ≤ w.length)
+    (hdeath : dangerStep ((s1 :: s1 :: w).foldl dangerStep 0) y = 3)
+    (hreg : ((s1 :: flipSym x :: t).foldl dangerStep 2) = 2)
+    (hnokill : ¬ ∃ u s, Kills s ∧ t = u ++ s) :
+    BadConfig ((s1 :: s1 :: w) ++ y :: x :: t) := by
+  have hz' : ∀ z ∈ w, z ≠ s0 := fun z hzmem => hz z (by simp [hzmem])
+  have halive0 : AliveFrom 0 (s1 :: s1 :: w) :=
+    aliveFrom_extend2 s1 s1 w 0 (by decide) (by decide) halive
+  obtain ⟨hfold2, hy2⟩ := death_eq_two_s2 (s1 :: s1 :: w) y x t hz halive0 hdeath
+  subst hy2
+  have hscan_eq : scanLast ((s1 :: s1 :: w).foldl dangerStep 0) s2 = s2 := by
+    rw [hfold2]
+    rfl
+  have hO : (scanMids 0 (s1 :: s1 :: w)).map flipSym =
+      s2 :: s1 :: (scanMids 2 w).map flipSym := by
+    have e : scanMids 0 (s1 :: s1 :: w) =
+        scanMids 0 [s1, s1] ++ scanMids 2 w := by
+      show scanMids 0 ([s1, s1] ++ w) = _
+      rw [scanMids_append]
+      rfl
+    rw [e]
+    simp [scanMids, dangerStep, scanMid, flipSym]
+  obtain hends := adj_miss_fp3_end w hz' halive hmiss hlen
+  have hfoldw : w.foldl dangerStep 2 = 2 := hfold2
+  have hend2 : ((scanMids 2 w).map flipSym).foldl dangerStep 1 = 2 := by
+    cases hends with
+    | inl h => rw [hfoldw] at h; simp at h
+    | inr h => exact h.2
+  refine ⟨s1 :: s1 :: w, s2, x, t, s2, s1, (scanMids 2 w).map flipSym,
+    rfl, halive0, hdeath, hO, ?_, ?_, hnokill⟩
+  · intro pre post hpre
+    have e2 : dangerStep 1 (flipSym s1) = 1 := rfl
+    rw [e2]
+    exact hmiss pre post hpre
+  · rw [hscan_eq, List.append_assoc, List.foldl_append]
+    have e2 : dangerStep 1 (flipSym s1) = 1 := rfl
+    rw [e2, hend2]
+    have e3 : [flipSym s2, flipSym x] ++ t = s1 :: flipSym x :: t := rfl
+    rw [e3]
+    exact hreg
+
+/-- Bridge: an Hfree2-configuration (`p = [s1, s1]`, death cell `s2`,
+region fold ending at `2`, no killing suffix in the tail) is a bad
+configuration. -/
+theorem badConfig_of_one_one (x : Sym) (t : List Sym)
+    (hdeath : dangerStep (([s1, s1] : List Sym).foldl dangerStep 0) s2 = 3)
+    (hmiss : ∀ pre post, ([] : List Sym) = pre ++ post →
+      (pre.foldl dangerStep (dangerStep 1 (flipSym s1))) ≠ 3)
+    (hreg : ((([] : List Sym) ++ [flipSym (scanLast (([s1, s1] : List Sym).foldl dangerStep 0) s2), flipSym x] ++ t).foldl
+      dangerStep (dangerStep 1 (flipSym s1))) = 2)
+    (hnokill : ¬ ∃ u s, Kills s ∧ t = u ++ s) :
+    BadConfig ([s1, s1] ++ s2 :: x :: t) := by
+  have hO : (scanMids 0 [s1, s1]).map flipSym = s2 :: s1 :: [] := by
+    simp [scanMids, dangerStep, scanMid, flipSym]
+  exact ⟨[s1, s1], s2, x, t, s2, s1, [], rfl, aliveFrom_one_one, hdeath, hO,
+    hmiss, hreg, hnokill⟩
 
 /-- The output of a non-`s0` cell is never `s0`. -/
 theorem flip_scanMid_ne_s0 (a : Nat) (y : Sym) (hy : y ≠ s0) :
