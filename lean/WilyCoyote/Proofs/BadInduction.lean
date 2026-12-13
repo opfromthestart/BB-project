@@ -9815,4 +9815,136 @@ theorem window_chain_next_dangerous :
   show List.foldl dangerStep 0 [s1, s1, s1, s1, s1, s1, s1, s1] = 2
   rfl
 
+
+/-- Ae3 diagnostic: the word
+`[s1,s1,s2,s2,s2,s1,s1,s1]` (a bundle word
+with an ae=3 deadcopy successor) ticks to a
+`BadConfig` word via the one-one witness,
+so the ae=3 case cannot be closed by the
+plain bundle alone. -/
+theorem ae3_indicator_bad : BadConfig ([s1, s1] ++ s2 :: s2 :: [s2, s1, s1, s1]) := by
+  have hdeath : dangerStep (([s1, s1] : List Sym).foldl dangerStep 0) s2 = 3 := by decide
+  have hmiss : ∀ pre post, ([] : List Sym) = pre ++ post →
+      (pre.foldl dangerStep (dangerStep 1 (flipSym s1))) ≠ 3 := by
+    intro pre post hpre
+    have hlen := congrArg List.length hpre
+    simp only [List.length_append, List.length_nil] at hlen
+    cases pre with
+    | nil =>
+      have e : dangerStep 1 (flipSym s1) = 1 := rfl
+      rw [e]
+      decide
+    | cons c pre' =>
+      exfalso
+      simp only [List.length_cons] at hlen
+      omega
+  have hreg : ((([] : List Sym) ++ [flipSym (scanLast (([s1, s1] : List Sym).foldl dangerStep 0) s2), flipSym s2] ++ [s2, s1, s1, s1]).foldl
+      dangerStep (dangerStep 1 (flipSym s1))) = 2 := by
+    have e1 : (([s1, s1] : List Sym).foldl dangerStep 0) = 2 := by decide
+    rw [e1]
+    decide
+  have hnkill : ¬ ∃ u s, Kills s ∧ [s2, s1, s1, s1] = u ++ s := by
+    rintro ⟨u, s, hk, hs⟩
+    rw [kills_iff2] at hk
+    have hlen := congrArg List.length hs
+    simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+    cases s with
+    | nil =>
+      have h0 := hk 2 (by omega)
+      simp at h0
+    | cons c s' =>
+      cases s' with
+      | nil =>
+        cases u with
+        | nil => simp at hs
+        | cons u1 u'' =>
+          cases u'' with
+          | nil =>
+            have e := congrArg List.length hs
+            simp [List.length_append] at e
+          | cons u2 u''' =>
+            cases u''' with
+            | nil =>
+              have e := congrArg List.length hs
+              simp only [List.length_append, List.length_cons, List.length_nil] at e
+              omega
+            | cons u3 u'''' =>
+              cases u'''' with
+              | nil =>
+                simp only [List.cons_append, List.nil_append, List.cons.injEq] at hs
+                obtain ⟨rfl, rfl, rfl, hc, -⟩ := hs
+                subst hc
+                have h0 := hk 1 (by omega)
+                exact h0 (by decide)
+              | cons u4 u''''' =>
+                exfalso
+                have e := congrArg List.length hs
+                simp only [List.length_append, List.length_cons, List.length_nil] at e
+                omega
+      | cons c2 s'' =>
+        cases s'' with
+        | nil =>
+          cases u with
+          | nil => simp at hs
+          | cons u1 u' =>
+            cases u' with
+            | nil =>
+              simp only [List.cons_append, List.nil_append, List.cons.injEq] at hs
+              obtain ⟨rfl, rfl, hc2, -⟩ := hs
+              subst hc2
+              have h0 := hk 0 (by omega)
+              exact h0 (by decide)
+            | cons u2 u'' =>
+              cases u'' with
+              | nil =>
+                simp only [List.cons_append, List.nil_append, List.cons.injEq] at hs
+                obtain ⟨rfl, rfl, rfl, hc2, -⟩ := hs
+                subst hc2
+                have h0 := hk 0 (by omega)
+                exact h0 (by decide)
+              | cons u3 u'''' =>
+                exfalso
+                have e := congrArg List.length hs
+                simp only [List.length_append, List.length_cons, List.length_nil] at e
+                omega
+        | cons c3 s''' =>
+          cases s''' with
+          | nil =>
+            cases u with
+            | nil => simp at hs
+            | cons u1 u' =>
+              cases u' with
+              | nil =>
+                simp only [List.cons_append, List.nil_append, List.cons.injEq] at hs
+                obtain ⟨rfl, rfl, rfl, hc3, -⟩ := hs
+                subst hc3
+                have h0 := hk 2 (by omega)
+                exact h0 (by decide)
+              | cons u2 u'' =>
+                exfalso
+                have e := congrArg List.length hs
+                simp only [List.length_append, List.length_cons, List.length_nil] at e
+                omega
+          | cons c4 s'''' =>
+            cases s'''' with
+            | nil =>
+              cases u with
+              | nil =>
+                simp only [List.nil_append, List.cons.injEq] at hs
+                obtain ⟨rfl, rfl, rfl, hc4, -⟩ := hs
+                subst hc4
+                have h0 := hk 0 (by omega)
+                exact h0 (by decide)
+              | cons u1 u' =>
+                exfalso
+                have e := congrArg List.length hs
+                simp only [List.length_append, List.length_cons, List.length_nil] at e
+                omega
+            | cons c5 s''''' =>
+              exfalso
+              have e := congrArg List.length hs
+              simp only [List.length_append, List.length_cons, List.length_nil] at e
+              omega
+  exact badConfig_of_one_one s2 [s2, s1, s1, s1] hdeath hmiss hreg hnkill
+
 end WilyCoyote.Solved
