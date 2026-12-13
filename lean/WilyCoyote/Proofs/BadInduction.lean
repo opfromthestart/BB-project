@@ -940,4 +940,48 @@ theorem not_badConfig_tickWord_of_deadcopy_fp3_long
     ¬ BadConfig (tickWord ((s1 :: s1 :: w) ++ y :: x :: t)) :=
   not_badConfig_tickWord_of_fp3miss w y x t hz halive hmiss hlen hdeath
 
+/-- Deadcopy step, late-pattern case: a deadcopy tick whose first
+pattern sits at index at least 4, with adjusted miss over the
+alive prefix, has non-bad output. -/
+theorem not_badConfig_tickIter_succ_of_deadcopy_late (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hwn : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hpat : ∃ pre z post, p = pre ++ z :: post ∧
+      (∀ u v, pre = u ++ v →
+        (((scanMids 0 u).map flipSym).foldl dangerStep 0) ≠ 3) ∧
+      (((adRun 0 0 pre).1 = 0 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s1) ∨
+       ((adRun 0 0 pre).1 = 1 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s2) ∨
+       ((adRun 0 0 pre).1 = 2 ∧ (adRun 0 0 pre).2 = 2 ∧ z = s1)) ∧
+      4 ≤ pre.length)
+    (hmissAdj : ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3) :
+    ¬ BadConfig (tickIter (n + 1)) := by
+  have hsafen := tickIter_safe_of_notBad_le n Hbad
+  obtain ⟨hc, hnd, hne, hhead⟩ := hsafen
+  have hz : ∀ z ∈ tickIter n, z ≠ s0 := CounterZeroFree _ hc
+  have hzfull : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+    intro z hzmem
+    apply hz z
+    rw [hwn]
+    exact hzmem
+  have h2 : tickIter (n + 1) = tickWord (p ++ y :: x :: t) := by
+    rw [← hwn]; rfl
+  rw [h2]
+  exact not_badConfig_tickWord_of_late_pattern p y x t hzfull hp hd hpat
+    hmissAdj
+
+/-- Adj-miss from adjusted end not 3, for the deadcopy step:
+if the adjusted fold over the alive prefix misses 3 at its end
+state, every prefix of the adjusted live outputs misses 3. -/
+theorem adjMiss_of_a2_ne_three' (p : List Sym)
+    (ha2 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≠ 3) :
+    ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3 :=
+  adjMiss_of_a2_ne_three p ha2
+
 end WilyCoyote.Solved
