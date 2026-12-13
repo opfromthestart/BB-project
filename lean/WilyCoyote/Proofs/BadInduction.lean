@@ -2725,4 +2725,77 @@ theorem not_badConfig_tickWord_of_deadcopy_ae3_ends2212111
     [s2, s2, s1, s2, s1, s1, s1] kills_2212111 hz hp hd hp2 hae3
 
 
+/-- Extending ticks end in `[s2,s2]`: the visit output ends
+in the appended block (fold 0 forces fold-state 2 and last
+cell `s1`, scanLast flips to `s2`). -/
+theorem tickWord_ends_of_extending (p : List Sym) (y : Sym)
+    (hp : AliveFrom 0 p)
+    (hp2 : 2 ≤ p.length)
+    (h : dangerStep (p.foldl dangerStep 0) y = 0 ∨
+      dangerStep (p.foldl dangerStep 0) y = 1 ∨
+      dangerStep (p.foldl dangerStep 0) y = 3) :
+    ∃ u, tickWord (p ++ [y]) = u ++ [s2, s2] := by
+  obtain ⟨u1, v, t1, hp_eq⟩ : ∃ u v t1, p = u :: v :: t1 := by
+    cases p with
+    | nil => simp at hp2
+    | cons c1 p1 =>
+      cases p1 with
+      | nil => simp at hp2
+      | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+  have houts : ∃ o1 o2 O', (scanMids 0 p).map flipSym = o1 :: o2 :: O' := by
+    rw [hp_eq]
+    exact ⟨flipSym (scanMid 0 u1),
+      flipSym (scanMid (dangerStep 0 u1) v),
+      (scanMids (dangerStep (dangerStep 0 u1) v) t1).map flipSym, rfl⟩
+  obtain ⟨o1, o2, O', hO⟩ := houts
+  rcases h with h0 | h1 | h3
+  · -- fold 0: forces fold-state 2 and y = s1
+    have hfoldle : p.foldl dangerStep 0 ≤ 2 :=
+      fold_le_two_of_alive p 0 (by omega) hp
+    have ha2 : p.foldl dangerStep 0 = 2 := by
+      cases hh : p.foldl dangerStep 0 with
+      | zero =>
+        rw [hh] at h0
+        cases y <;> exact absurd h0 (by decide)
+      | succ n =>
+        cases n with
+        | zero =>
+          rw [hh] at h0
+          cases y <;> exact absurd h0 (by decide)
+        | succ m =>
+          cases m with
+          | zero => rfl
+          | succ m => omega
+    have hy1 : y = s1 := by
+      rw [ha2] at h0
+      cases y with
+      | s0 => exact absurd h0 (by decide)
+      | s1 => rfl
+      | s2 => exact absurd h0 (by decide)
+    refine ⟨s1 :: flipSym o2 :: O', ?_⟩
+    unfold tickWord
+    rw [visitWord_append_single_fold0 p y hp h0, hO, ha2, hy1]
+    show cStep (o1 :: o2 :: (O' ++ [flipSym (scanLast 2 s1), s2])) = _
+    show s1 :: flipSym o2 :: (O' ++ [flipSym (scanLast 2 s1), s2]) = _
+    have e : flipSym (scanLast 2 s1) = s2 := rfl
+    rw [e]
+    simp [List.append_assoc]
+  · refine ⟨s1 :: flipSym o2 :: (O' ++ [s2, s1, s1]), ?_⟩
+    unfold tickWord
+    rw [visitWord_append_single_fold1 p y hp h1, hO]
+    show cStep (o1 :: o2 :: (O' ++ [s2, s1, s1, s2, s2])) = _
+    show s1 :: flipSym o2 :: (O' ++ [s2, s1, s1, s2, s2]) = _
+    simp [List.append_assoc]
+  · refine ⟨s1 :: flipSym o2 :: (O' ++
+      [flipSym (scanLast (p.foldl dangerStep 0) y)]), ?_⟩
+    unfold tickWord
+    rw [show visitWord (p ++ [y]) = visitAux 0 (p ++ [y]) from rfl,
+      visitAux_die_at_end_shape 0 p y hp h3, hO]
+    show cStep (o1 :: o2 :: (O' ++
+      [flipSym (scanLast (p.foldl dangerStep 0) y), s2, s2])) = _
+    show s1 :: flipSym o2 :: (O' ++
+      [flipSym (scanLast (p.foldl dangerStep 0) y), s2, s2]) = _
+    simp [List.append_assoc]
+
+
 end WilyCoyote.Solved
