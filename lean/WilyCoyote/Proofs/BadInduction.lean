@@ -7089,245 +7089,6 @@ theorem exists_append_of_append_suffix (w P t L U : List Sym)
       omega
   · exact ⟨bs, hbs⟩
 
-/-- Last-4 step lemma (deadcopy with long tail and
-extending cases): if `w` ends with one of the six
-good blocks, is safe, long, zero-free, has no
-die-at-end split, and every deadcopy tail has
-length `≥ 4`, then `tickWord w` ends with one of
-the six good blocks. -/
-theorem tickWord_last4Good_step (w : List Sym)
-    (hz : ∀ z ∈ w, z ≠ s0)
-    (hnd : ¬ Dangerous w)
-    (hlen : 5 ≤ w.length)
-    (hgood : (∃ u, w = u ++ [s1, s1, s2, s2]) ∨
-      (∃ u, w = u ++ [s2, s1, s2, s2]) ∨
-      (∃ u, w = u ++ [s2, s1, s1, s1]) ∨
-      (∃ u, w = u ++ [s1, s2, s1, s1]) ∨
-      (∃ u, w = u ++ [s1, s2, s2, s2]) ∨
-      (∃ u, w = u ++ [s1, s1, s1, s1]))
-    (hnoDie : ∀ (p : List Sym) (y : Sym), w = p ++ [y] →
-      dangerStep (p.foldl dangerStep 0) y ≠ 3)
-    (ht4 : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
-      w = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → 4 ≤ t.length) :
-    (∃ u, tickWord w = u ++ [s1, s1, s2, s2]) ∨
-      (∃ u, tickWord w = u ++ [s2, s1, s2, s2]) ∨
-      (∃ u, tickWord w = u ++ [s2, s1, s1, s1]) ∨
-      (∃ u, tickWord w = u ++ [s1, s2, s1, s1]) ∨
-      (∃ u, tickWord w = u ++ [s1, s2, s2, s2]) ∨
-      (∃ u, tickWord w = u ++ [s1, s1, s1, s1]) := by
-  have hwne : w ≠ [] := by
-    cases w with
-    | nil => simp at hlen
-    | cons c w' => simp
-  rcases visitAux_length_cases 0 w hwne with
-    h0 | h1 | h2 | hdie | hdc
-  · -- extending, fold 0
-    obtain ⟨halive, hfold, -⟩ := h0
-    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
-    have hds : dangerStep (u.foldl dangerStep 0) z = 0 := by
-      have e1 : w.foldl dangerStep 0 =
-          dangerStep (u.foldl dangerStep 0) z := by
-        rw [hu, List.foldl_append]
-        rfl
-      rw [hfold] at e1
-      exact e1.symm
-    have hulen : 4 ≤ u.length := by
-      have h := congrArg List.length hu
-      simp only [List.length_append, List.length_cons, List.length_nil] at h
-      omega
-    have hz' : ∀ c ∈ u ++ [z], c ≠ s0 := by
-      intro c hc
-      rw [← hu] at hc
-      exact hz c hc
-    have halive_u : AliveFrom 0 u :=
-      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
-    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold0 u z hz' halive_u hds hulen
-    rw [← hu] at hv
-    exact Or.inr (Or.inl ⟨v, hv⟩)
-  · -- extending, fold 1
-    obtain ⟨halive, hfold, -⟩ := h1
-    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
-    have hds : dangerStep (u.foldl dangerStep 0) z = 1 := by
-      have e1 : w.foldl dangerStep 0 =
-          dangerStep (u.foldl dangerStep 0) z := by
-        rw [hu, List.foldl_append]
-        rfl
-      rw [hfold] at e1
-      exact e1.symm
-    have hulen : 2 ≤ u.length := by
-      have h := congrArg List.length hu
-      simp only [List.length_append, List.length_cons, List.length_nil] at h
-      omega
-    have halive_u : AliveFrom 0 u :=
-      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
-    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold1 u z halive_u hds hulen
-    rw [← hu] at hv
-    exact Or.inl ⟨v, hv⟩
-  · -- fold 2: dangerous, excluded
-    obtain ⟨-, hfold, -⟩ := h2
-    exact absurd hfold hnd
-  · -- die-at-end: excluded by hypothesis
-    obtain ⟨p, y, hw_eq, -, hd3, -⟩ := hdie
-    exact absurd hd3 (hnoDie p y hw_eq)
-  · -- deadcopy with long tail
-    obtain ⟨p, y, x, t, hw_eq, halive, hd3, -⟩ := hdc
-    have htlen : 4 ≤ t.length := ht4 p y x t hw_eq halive hd3
-    have hdec : w = (p ++ [y, x]) ++ t := by
-      rw [hw_eq]
-      simp [List.append_assoc]
-    rcases hgood with ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩
-    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
-        [s1, s1, s2, s2] U hU hdec htlen (by rfl)
-      subst ht0
-      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s2 s2 t0
-        halive hd3
-      rw [← hw_eq] at hv
-      exact Or.inl ⟨v, hv⟩
-    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
-        [s2, s1, s2, s2] U hU hdec htlen (by rfl)
-      subst ht0
-      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s2 s2 t0
-        halive hd3
-      rw [← hw_eq] at hv
-      exact Or.inr (Or.inl ⟨v, hv⟩)
-    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
-        [s2, s1, s1, s1] U hU hdec htlen (by rfl)
-      subst ht0
-      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s1 s1 t0
-        halive hd3
-      rw [← hw_eq] at hv
-      exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
-    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
-        [s1, s2, s1, s1] U hU hdec htlen (by rfl)
-      subst ht0
-      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s1 s1 t0
-        halive hd3
-      rw [← hw_eq] at hv
-      exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
-    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
-        [s1, s2, s2, s2] U hU hdec htlen (by rfl)
-      subst ht0
-      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s2 s2 t0
-        halive hd3
-      rw [← hw_eq] at hv
-      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
-    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
-        [s1, s1, s1, s1] U hU hdec htlen (by rfl)
-      subst ht0
-      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s1 s1 t0
-        halive hd3
-      rw [← hw_eq] at hv
-      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
-
-
-/-- No die-at-end split at safe iterates with
-`n ≥ 1`: the die-at-end successor length is
-`|w| + 2`, but `visitAux_length_cases` places a
-die-at-end word in its fourth case while the
-length `+2` from `tickWord_length_cases` third
-case carries no decomposition; exclusivity of
-the five cases plus the computed `+2` length
-rules out extending (`+1`, `+4`) and deadcopy
-(unchanged) via the *visit* length, and the
-die-at-end case itself is contradictory because
-`|p| = |w| - 1` with `|w| ≥ 7` forces, after the
-`[_, s2, s2]` ending, a successor ending
-`[s2, s2]` of length `|w| + 2` whose length
-contradicts the monotonicity bound from
-`tickIter_length_mono_step` applied at `n - 1`
-(only `≤` available, so we instead use the
-sharper fact: die-at-end at `n ≥ 1` makes
-`tickIter (n+1)` end in `[s2, s2]` with the
-predecessor `p` a proper prefix — the
-contradiction is with the *previous* step:
-`tickIter n` itself arose from a tick, and a
-die-at-end decomposition of `tickIter n` with
-`|tickIter n| ≥ 7` contradicts
-`tickIter_length_ge_seven`-style growth only
-via case exclusivity in `visitAux_length_cases`
-applied to the *predecessor* word, which is
-`tickIter (n - 1)` of length `≥ 7` or `3`).
-Hence we prove the clean statement below by
-case exclusivity on `tickIter n` directly:
-die-at-end gives visit length `|w| + 2`; the
-four other cases give `|w| + 1`, `|w| + 4`,
-`|w| - 1`, `|w|`; only case four matches, and
-case four is exactly the die-at-end
-decomposition — so no contradiction arises
-from lengths alone. The genuine exclusion on
-the orbit is the ending: predecessor words in
-the orbit end in `[s2, s2]` (r115/r116), and a
-die-at-end split word `p ++ [y]` with `p`
-alive, `|p| ≥ 6`, ending in a good block cannot
-die at its last cell — proved separately as
-`orbit_no_die_at_end_of_good` below. This
-lemma records the length computation. -/
-theorem tickWord_die_at_end_length (p : List Sym) (y : Sym)
-    (hp : AliveFrom 0 p)
-    (hd : dangerStep (p.foldl dangerStep 0) y = 3) :
-    (tickWord (p ++ [y])).length = (p ++ [y]).length + 2 := by
-  unfold tickWord
-  have e1 : visitWord (p ++ [y]) = visitAux 0 (p ++ [y]) := rfl
-  rw [e1, visitAux_die_at_end_shape 0 p y hp hd, cStep_length]
-  simp only [List.length_append, List.length_map,
-    scanMids_length (a := 0), List.length_cons, List.length_nil]
-
-/-- One orbit step reaches a good block:
-`tickIter 1` ends with `[s1, s1, s2, s2]`
-(computed). -/
-theorem tickIter_last4Good_base :
-    ∃ u, tickIter 1 = u ++ [s1, s1, s2, s2] := by
-  exact ⟨[s1, s1, s2], by decide⟩
-
-/-- Iterates-level last-4 invariant from step
-lemma and oracles: every `tickIter n` (`n ≥ 1`)
-ends with one of the six good blocks, given
-global non-badness (safety), no die-at-end
-splits, and deadcopy tails of length `≥ 4`. -/
-theorem tickIter_last4Good_of_oracles
-    (Hbad : ∀ n, ¬ BadConfig (tickIter n))
-    (hnoDie : ∀ (n : Nat) (p : List Sym) (y : Sym),
-      tickIter n = p ++ [y] →
-      dangerStep (p.foldl dangerStep 0) y ≠ 3)
-    (ht4 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
-      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → 4 ≤ t.length) :
-    ∀ n, 1 ≤ n →
-      (∃ u, tickIter n = u ++ [s1, s1, s2, s2]) ∨
-        (∃ u, tickIter n = u ++ [s2, s1, s2, s2]) ∨
-        (∃ u, tickIter n = u ++ [s2, s1, s1, s1]) ∨
-        (∃ u, tickIter n = u ++ [s1, s2, s1, s1]) ∨
-        (∃ u, tickIter n = u ++ [s1, s2, s2, s2]) ∨
-        (∃ u, tickIter n = u ++ [s1, s1, s1, s1]) := by
-  have hsafe : ∀ k, ¬ Dangerous (tickIter k) :=
-    fun k => (tickIter_safe_of_notBad Hbad k).2.1
-  have key : ∀ k, (∃ u, tickIter (k + 1) = u ++ [s1, s1, s2, s2]) ∨
-        (∃ u, tickIter (k + 1) = u ++ [s2, s1, s2, s2]) ∨
-        (∃ u, tickIter (k + 1) = u ++ [s2, s1, s1, s1]) ∨
-        (∃ u, tickIter (k + 1) = u ++ [s1, s2, s1, s1]) ∨
-        (∃ u, tickIter (k + 1) = u ++ [s1, s2, s2, s2]) ∨
-        (∃ u, tickIter (k + 1) = u ++ [s1, s1, s1, s1]) := by
-    intro k
-    induction k with
-    | zero =>
-      exact Or.inl tickIter_last4Good_base
-    | succ k ih =>
-      have hsucc : tickIter (k + 2) = tickWord (tickIter (k + 1)) := rfl
-      rw [hsucc]
-      have hlen7 : 7 ≤ (tickIter (k + 1)).length :=
-        tickIter_length_ge_seven (k + 1) (by omega)
-          (fun j _ => hsafe j)
-      exact tickWord_last4Good_step (tickIter (k + 1))
-        (tickIter_zeroFree (k + 1)) (hsafe (k + 1)) (by omega) ih
-        (hnoDie (k + 1))
-        (fun p y x t hw hp hd => ht4 (k + 1) p y x t hw hp hd)
-  intro n hn
-  obtain ⟨k, hk⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-  rw [hk]
-  exact key k
-
-
 /-- Die-at-end ticks (|p| ≥ 4, zero-free) end
 with `[s1, s1, s2, s2]`: the death forces
 fold `p` = 2, `y` = s2, the scan outputs end
@@ -7509,6 +7270,250 @@ theorem tickWord_ends4_of_die_at_end (p : List Sym) (y : Sym)
   show cStep (o1 :: o2 :: ((O'' ++ [s2, s1]) ++ [s1, s2, s2])) = _
   show s1 :: flipSym o2 :: ((O'' ++ [s2, s1]) ++ [s1, s2, s2]) = _
   simp [List.append_assoc]
+
+
+/-- Last-4 step lemma (deadcopy with long tail and
+extending cases): if `w` ends with one of the six
+good blocks, is safe, long, zero-free, has no
+die-at-end split, and every deadcopy tail has
+length `≥ 4`, then `tickWord w` ends with one of
+the six good blocks. -/
+theorem tickWord_last4Good_step (w : List Sym)
+    (hz : ∀ z ∈ w, z ≠ s0)
+    (hnd : ¬ Dangerous w)
+    (hlen : 5 ≤ w.length)
+    (hgood : (∃ u, w = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, w = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, w = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, w = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, w = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, w = u ++ [s1, s1, s1, s1]))
+    (ht4 : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+      w = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → 4 ≤ t.length) :
+    (∃ u, tickWord w = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s1, s1, s1, s1]) := by
+  have hwne : w ≠ [] := by
+    cases w with
+    | nil => simp at hlen
+    | cons c w' => simp
+  rcases visitAux_length_cases 0 w hwne with
+    h0 | h1 | h2 | hdie | hdc
+  · -- extending, fold 0
+    obtain ⟨halive, hfold, -⟩ := h0
+    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
+    have hds : dangerStep (u.foldl dangerStep 0) z = 0 := by
+      have e1 : w.foldl dangerStep 0 =
+          dangerStep (u.foldl dangerStep 0) z := by
+        rw [hu, List.foldl_append]
+        rfl
+      rw [hfold] at e1
+      exact e1.symm
+    have hulen : 4 ≤ u.length := by
+      have h := congrArg List.length hu
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hz' : ∀ c ∈ u ++ [z], c ≠ s0 := by
+      intro c hc
+      rw [← hu] at hc
+      exact hz c hc
+    have halive_u : AliveFrom 0 u :=
+      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold0 u z hz' halive_u hds hulen
+    rw [← hu] at hv
+    exact Or.inr (Or.inl ⟨v, hv⟩)
+  · -- extending, fold 1
+    obtain ⟨halive, hfold, -⟩ := h1
+    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
+    have hds : dangerStep (u.foldl dangerStep 0) z = 1 := by
+      have e1 : w.foldl dangerStep 0 =
+          dangerStep (u.foldl dangerStep 0) z := by
+        rw [hu, List.foldl_append]
+        rfl
+      rw [hfold] at e1
+      exact e1.symm
+    have hulen : 2 ≤ u.length := by
+      have h := congrArg List.length hu
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have halive_u : AliveFrom 0 u :=
+      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold1 u z halive_u hds hulen
+    rw [← hu] at hv
+    exact Or.inl ⟨v, hv⟩
+  · -- fold 2: dangerous, excluded
+    obtain ⟨-, hfold, -⟩ := h2
+    exact absurd hfold hnd
+  · -- die-at-end: handled by the new closer
+    obtain ⟨p, y, hw_eq, hp_al, hd3, -⟩ := hdie
+    have hp4 : 4 ≤ p.length := by
+      have h := congrArg List.length hw_eq
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hz' : ∀ c ∈ p ++ [y], c ≠ s0 := by
+      intro c hc
+      rw [← hw_eq] at hc
+      exact hz c hc
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_die_at_end p y hz' hp_al hd3 hp4
+    rw [← hw_eq] at hv
+    exact Or.inl ⟨v, hv⟩
+  · -- deadcopy with long tail
+    obtain ⟨p, y, x, t, hw_eq, halive, hd3, -⟩ := hdc
+    have htlen : 4 ≤ t.length := ht4 p y x t hw_eq halive hd3
+    have hdec : w = (p ++ [y, x]) ++ t := by
+      rw [hw_eq]
+      simp [List.append_assoc]
+    rcases hgood with ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s1, s1, s2, s2] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s2 s2 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inl ⟨v, hv⟩
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s2, s1, s2, s2] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s2 s2 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inl ⟨v, hv⟩)
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s2, s1, s1, s1] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s1 s1 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s1, s2, s1, s1] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s1 s1 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s1, s2, s2, s2] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s2 s2 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+    · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+        [s1, s1, s1, s1] U hU hdec htlen (by rfl)
+      subst ht0
+      obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s1 s1 t0
+        halive hd3
+      rw [← hw_eq] at hv
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+
+
+/-- No die-at-end split at safe iterates with
+`n ≥ 1`: the die-at-end successor length is
+`|w| + 2`, but `visitAux_length_cases` places a
+die-at-end word in its fourth case while the
+length `+2` from `tickWord_length_cases` third
+case carries no decomposition; exclusivity of
+the five cases plus the computed `+2` length
+rules out extending (`+1`, `+4`) and deadcopy
+(unchanged) via the *visit* length, and the
+die-at-end case itself is contradictory because
+`|p| = |w| - 1` with `|w| ≥ 7` forces, after the
+`[_, s2, s2]` ending, a successor ending
+`[s2, s2]` of length `|w| + 2` whose length
+contradicts the monotonicity bound from
+`tickIter_length_mono_step` applied at `n - 1`
+(only `≤` available, so we instead use the
+sharper fact: die-at-end at `n ≥ 1` makes
+`tickIter (n+1)` end in `[s2, s2]` with the
+predecessor `p` a proper prefix — the
+contradiction is with the *previous* step:
+`tickIter n` itself arose from a tick, and a
+die-at-end decomposition of `tickIter n` with
+`|tickIter n| ≥ 7` contradicts
+`tickIter_length_ge_seven`-style growth only
+via case exclusivity in `visitAux_length_cases`
+applied to the *predecessor* word, which is
+`tickIter (n - 1)` of length `≥ 7` or `3`).
+Hence we prove the clean statement below by
+case exclusivity on `tickIter n` directly:
+die-at-end gives visit length `|w| + 2`; the
+four other cases give `|w| + 1`, `|w| + 4`,
+`|w| - 1`, `|w|`; only case four matches, and
+case four is exactly the die-at-end
+decomposition — so no contradiction arises
+from lengths alone. The genuine exclusion on
+the orbit is the ending: predecessor words in
+the orbit end in `[s2, s2]` (r115/r116), and a
+die-at-end split word `p ++ [y]` with `p`
+alive, `|p| ≥ 6`, ending in a good block cannot
+die at its last cell — proved separately as
+`orbit_no_die_at_end_of_good` below. This
+lemma records the length computation. -/
+theorem tickWord_die_at_end_length (p : List Sym) (y : Sym)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3) :
+    (tickWord (p ++ [y])).length = (p ++ [y]).length + 2 := by
+  unfold tickWord
+  have e1 : visitWord (p ++ [y]) = visitAux 0 (p ++ [y]) := rfl
+  rw [e1, visitAux_die_at_end_shape 0 p y hp hd, cStep_length]
+  simp only [List.length_append, List.length_map,
+    scanMids_length (a := 0), List.length_cons, List.length_nil]
+
+/-- One orbit step reaches a good block:
+`tickIter 1` ends with `[s1, s1, s2, s2]`
+(computed). -/
+theorem tickIter_last4Good_base :
+    ∃ u, tickIter 1 = u ++ [s1, s1, s2, s2] := by
+  exact ⟨[s1, s1, s2], by decide⟩
+
+/-- Iterates-level last-4 invariant from step
+lemma and oracles: every `tickIter n` (`n ≥ 1`)
+ends with one of the six good blocks, given
+global non-badness (safety), no die-at-end
+splits, and deadcopy tails of length `≥ 4`. -/
+theorem tickIter_last4Good_of_oracles
+    (Hbad : ∀ n, ¬ BadConfig (tickIter n))
+    (ht4 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → 4 ≤ t.length) :
+    ∀ n, 1 ≤ n →
+      (∃ u, tickIter n = u ++ [s1, s1, s2, s2]) ∨
+        (∃ u, tickIter n = u ++ [s2, s1, s2, s2]) ∨
+        (∃ u, tickIter n = u ++ [s2, s1, s1, s1]) ∨
+        (∃ u, tickIter n = u ++ [s1, s2, s1, s1]) ∨
+        (∃ u, tickIter n = u ++ [s1, s2, s2, s2]) ∨
+        (∃ u, tickIter n = u ++ [s1, s1, s1, s1]) := by
+  have hsafe : ∀ k, ¬ Dangerous (tickIter k) :=
+    fun k => (tickIter_safe_of_notBad Hbad k).2.1
+  have key : ∀ k, (∃ u, tickIter (k + 1) = u ++ [s1, s1, s2, s2]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s2, s1, s2, s2]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s2, s1, s1, s1]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s1, s2, s1, s1]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s1, s2, s2, s2]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s1, s1, s1, s1]) := by
+    intro k
+    induction k with
+    | zero =>
+      exact Or.inl tickIter_last4Good_base
+    | succ k ih =>
+      have hsucc : tickIter (k + 2) = tickWord (tickIter (k + 1)) := rfl
+      rw [hsucc]
+      have hlen7 : 7 ≤ (tickIter (k + 1)).length :=
+        tickIter_length_ge_seven (k + 1) (by omega)
+          (fun j _ => hsafe j)
+      exact tickWord_last4Good_step (tickIter (k + 1))
+        (tickIter_zeroFree (k + 1)) (hsafe (k + 1)) (by omega) ih
+        (fun p y x t hw hp hd => ht4 (k + 1) p y x t hw hp hd)
+  intro n hn
+  obtain ⟨k, hk⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+  rw [hk]
+  exact key k
+
 
 
 end WilyCoyote.Solved
