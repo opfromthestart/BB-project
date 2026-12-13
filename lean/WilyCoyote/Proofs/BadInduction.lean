@@ -5464,4 +5464,43 @@ theorem notBad_tickWord_of_deadcopy_one_one_x2_iter (n : Nat)
   · exact hnok h2
 
 
+/-- Ae=1 residue at an iterate (`p = [s1,s1]`), both
+`x` cases: orbit tail-head facts (`t` starts with `s1`
+when `x = s1`, with `s2` when `x = s2`), the `x = s1`
+region-fold fact `fold(t',1) ≠ 2`, and the `x = s2`
+reg/kill disjunction. -/
+theorem notBad_tickWord_of_deadcopy_one_one_full_iter (n : Nat)
+    (x : Sym) (t : List Sym)
+    (hw : tickIter n = [s1, s1] ++ s2 :: x :: t)
+    (h1tail : ∀ (t' : List Sym), t = s1 :: t' → x = s1 →
+      t'.foldl dangerStep 1 ≠ 2)
+    (h2regk : ∀ (t' : List Sym), t = s2 :: t' → x = s2 →
+      ∀ (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+        (o1' o2' : Sym) (O'' : List Sym),
+        ([s1, s2, s1, s1, s2] ++ t') = p' ++ y' :: x' :: t'' →
+        AliveFrom 0 p' →
+        dangerStep (p'.foldl dangerStep 0) y' = 3 →
+        (scanMids 0 p').map flipSym = o1' :: o2' :: O'' →
+        ((O'' ++ [flipSym (scanLast (p'.foldl dangerStep 0) y'),
+          flipSym x'] ++ t'').foldl dangerStep
+            (dangerStep 1 (flipSym o2'))) ≠ 2 ∨
+          ∃ u s, Kills s ∧ t'' = u ++ s)
+    (h1head : x = s1 → ∃ t', t = s1 :: t')
+    (h2head : x = s2 → ∃ t', t = s2 :: t') :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  cases x with
+  | s0 =>
+    exact absurd rfl ((tickIter_zeroFree n) s0 (by rw [hw]; simp))
+  | s1 =>
+    obtain ⟨t', ht'⟩ := h1head rfl
+    subst ht'
+    exact notBad_tickWord_of_deadcopy_one_one_x1_iter n t' hw
+      (h1tail t' rfl rfl)
+  | s2 =>
+    obtain ⟨t', ht'⟩ := h2head rfl
+    subst ht'
+    exact notBad_tickWord_of_deadcopy_one_one_x2_iter n t' hw
+      (h2regk t' rfl rfl)
+
+
 end WilyCoyote.Solved
