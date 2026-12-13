@@ -2838,4 +2838,170 @@ theorem tickWord_ends_of_deadcopy_nil (p : List Sym) (y : Sym)
   simp [List.append_assoc]
 
 
+/-- Endings step: if `w` is not dangerous, has length at
+least 3, is zero-free, ends in `[s1,s1]` or `[s2,s2]`, and
+has no deadcopy death with a one-cell tail, then `tickWord w`
+ends in `[s1,s1]` or `[s2,s2]`. -/
+theorem tickWord_endings_step (w : List Sym)
+    (hnd : ¬ Dangerous w)
+    (hlen3 : 3 ≤ w.length)
+    (hz : ∀ z ∈ w, z ≠ s0)
+    (hend : (∃ u, w = u ++ [s1, s1]) ∨ (∃ u, w = u ++ [s2, s2]))
+    (hdeath : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+      w = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      2 ≤ p.length ∧ t.length ≠ 1) :
+    (∃ u, tickWord w = u ++ [s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s2, s2]) := by
+  have hwne : w ≠ [] := by
+    intro h
+    rw [h] at hlen3
+    simp at hlen3
+  rcases visitAux_length_cases 0 w hwne with
+    h | h | h | h | h
+  · -- alive, fold 0: extending
+    obtain ⟨halive, hfold, -⟩ := h
+    obtain ⟨p, y, hw⟩ := exists_append_singleton w hwne
+    have hp : AliveFrom 0 p := by
+      apply aliveFrom_of_append_left 0 p [y]
+      rwa [hw] at halive
+    have hds : dangerStep (p.foldl dangerStep 0) y = 0 := by
+      have e : (p ++ [y]).foldl dangerStep 0 =
+          dangerStep (p.foldl dangerStep 0) y := by
+        rw [List.foldl_append]
+        rfl
+      rw [hw] at hfold
+      rw [e] at hfold
+      exact hfold
+    have hp2 : 2 ≤ p.length := by
+      have := congrArg List.length hw
+      simp only [List.length_append, List.length_cons, List.length_nil] at this
+      omega
+    right
+    rw [hw]
+    exact tickWord_ends_of_extending p y hp hp2 (Or.inl hds)
+  · -- alive, fold 1: extending
+    obtain ⟨halive, hfold, -⟩ := h
+    obtain ⟨p, y, hw⟩ := exists_append_singleton w hwne
+    have hp : AliveFrom 0 p := by
+      apply aliveFrom_of_append_left 0 p [y]
+      rwa [hw] at halive
+    have hds : dangerStep (p.foldl dangerStep 0) y = 1 := by
+      have e : (p ++ [y]).foldl dangerStep 0 =
+          dangerStep (p.foldl dangerStep 0) y := by
+        rw [List.foldl_append]
+        rfl
+      rw [hw] at hfold
+      rw [e] at hfold
+      exact hfold
+    have hp2 : 2 ≤ p.length := by
+      have := congrArg List.length hw
+      simp only [List.length_append, List.length_cons, List.length_nil] at this
+      omega
+    right
+    rw [hw]
+    exact tickWord_ends_of_extending p y hp hp2 (Or.inr (Or.inl hds))
+  · -- alive, fold 2: dangerous, excluded
+    obtain ⟨-, hfold, -⟩ := h
+    exact absurd hfold hnd
+  · -- die at end: extending
+    obtain ⟨p, y, hw, hp, hd, -⟩ := h
+    have hp2 : 2 ≤ p.length := by
+      have := congrArg List.length hw
+      simp only [List.length_append, List.length_cons, List.length_nil] at this
+      omega
+    right
+    rw [hw]
+    exact tickWord_ends_of_extending p y hp hp2 (Or.inr (Or.inr hd))
+  · -- deadcopy
+    obtain ⟨p, y, x, t, hw, hp, hd, -⟩ := h
+    have hp2 : 2 ≤ p.length := (hdeath p y x t hw hp hd).1
+    by_cases ht0 : t = []
+    · -- |t| = 0: endings force x = s2 (and y = s2 by death)
+      subst ht0
+      have hz_p : ∀ z ∈ p ++ y :: x :: [], z ≠ s0 := by
+        rw [← hw]
+        exact hz
+      obtain ⟨-, hy2⟩ := death_eq_two_s2 p y x [] hz_p hp hd
+      subst hy2
+      have hx2 : x = s2 := by
+        have hdrop := drop_last_eq p [s2, x]
+        have hwdrop : w.drop (w.length - 2) = [s2, x] := by
+          have e : w = p ++ [s2, x] := by
+            rw [hw]
+          rw [e]
+          exact hdrop
+        rcases hend with ⟨u, hu⟩ | ⟨u, hu⟩
+        · have hdrop2 : w.drop (w.length - 2) = [s1, s1] := by
+            rw [hu]
+            exact drop_last_eq u [s1, s1]
+          rw [hdrop2] at hwdrop
+          simp at hwdrop
+        · have hdrop2 : w.drop (w.length - 2) = [s2, s2] := by
+            rw [hu]
+            exact drop_last_eq u [s2, s2]
+          rw [hdrop2] at hwdrop
+          simp only [List.cons.injEq] at hwdrop
+          obtain ⟨-, rfl, -⟩ := hwdrop
+          rfl
+      subst hx2
+      left
+      rw [hw]
+      exact tickWord_ends_of_deadcopy_nil p s2 hz_p hp hd hp2
+    · by_cases ht1 : t.length = 1
+      · exact absurd ht1 (hdeath p y x t hw hp hd).2
+      · -- |t| ≥ 2: endings copied
+        have ht2 : 2 ≤ t.length := by
+          cases t with
+          | nil => exact absurd rfl ht0
+          | cons c t1 =>
+            cases t1 with
+            | nil =>
+              simp at ht1
+            | cons c2 t2 =>
+              simp only [List.length_cons]
+              omega
+        have htne : t ≠ [] := ht0
+        obtain ⟨t1, d, ht1eq⟩ := exists_append_singleton t htne
+        have ht1ne : t1 ≠ [] := by
+          intro hnil
+          rw [hnil] at ht1eq
+          simp only [List.nil_append] at ht1eq
+          rw [ht1eq] at ht2
+          simp at ht2
+        obtain ⟨t0, c, ht0eq⟩ := exists_append_singleton t1 ht1ne
+        have htform : t = t0 ++ [c, d] := by
+          rw [ht1eq, ht0eq]
+          simp [List.append_assoc]
+        have hdrop_t : w.drop (w.length - 2) = [c, d] := by
+          have e : w = (p ++ y :: x :: t0) ++ [c, d] := by
+            rw [hw, htform]
+            simp [List.append_assoc]
+          rw [e]
+          exact drop_last_eq (p ++ y :: x :: t0) [c, d]
+        rcases hend with ⟨u, hu⟩ | ⟨u, hu⟩
+        · left
+          have hcd : [c, d] = [s1, s1] := by
+            have hdrop2 : w.drop (w.length - 2) = [s1, s1] := by
+              rw [hu]
+              exact drop_last_eq u [s1, s1]
+            rw [hdrop2] at hdrop_t
+            exact hdrop_t.symm
+          simp only [List.cons.injEq] at hcd
+          obtain ⟨rfl, rfl, -⟩ := hcd
+          rw [hw, htform]
+          exact tickWord_ends_of_deadcopy p y x s1 s1 t0 hp hd hp2
+        · right
+          have hcd : [c, d] = [s2, s2] := by
+            have hdrop2 : w.drop (w.length - 2) = [s2, s2] := by
+              rw [hu]
+              exact drop_last_eq u [s2, s2]
+            rw [hdrop2] at hdrop_t
+            exact hdrop_t.symm
+          simp only [List.cons.injEq] at hcd
+          obtain ⟨rfl, rfl, -⟩ := hcd
+          rw [hw, htform]
+          exact tickWord_ends_of_deadcopy p y x s2 s2 t0 hp hd hp2
+
+
 end WilyCoyote.Solved
