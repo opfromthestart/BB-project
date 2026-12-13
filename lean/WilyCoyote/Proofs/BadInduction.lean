@@ -3819,6 +3819,87 @@ theorem notBad_tickWord_of_deadcopy_hit_iter (n : Nat)
     hz_p hhit hmissAdj hTw
 
 
+/-- J-hit deadcopy residue at an iterate: hit hypothesis
+directly, so the hit core applies. -/
+theorem notBad_tickWord_of_deadcopy_jhit_iter (n : Nat)
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hhead : ∃ r, p = s1 :: r)
+    (hhit : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.1 = true)
+    (hae : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≠ 3) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+    rw [← hw]
+    exact tickIter_zeroFree n
+  have hz_p : ∀ z ∈ p, z ≠ s0 :=
+    fun z hzmem => hz z (List.mem_append_left _ hzmem)
+  obtain ⟨hfold2, hy2⟩ := death_eq_two_s2 p y x t hz hp hd
+  subst hy2
+  have hmissAdj : ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3 :=
+    adjMiss_of_a2_ne_three p hae
+  have hp2 : 2 ≤ p.length := by
+    obtain ⟨r', hr'⟩ := hhead
+    cases p with
+    | nil => simp at hr'
+    | cons c r =>
+      simp only [List.cons.injEq] at hr'
+      obtain ⟨rfl, -⟩ := hr'
+      cases r with
+      | nil => exact absurd hfold2 (by decide)
+      | cons c2 r2 => simp
+  obtain ⟨u, v, t0, hp_eq⟩ : ∃ u v t0, p = u :: v :: t0 := by
+    cases p with
+    | nil => simp at hp2
+    | cons c1 p1 =>
+      cases p1 with
+      | nil => simp at hp2
+      | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+  have hTw : tickWord (p ++ s2 :: x :: t) =
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+        ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) := by
+    have houts : ∃ o1 o2 O', (scanMids 0 p).map flipSym = o1 :: o2 :: O' := by
+      rw [hp_eq]
+      exact ⟨flipSym (scanMid 0 u),
+        flipSym (scanMid (dangerStep 0 u) v),
+        (scanMids (dangerStep (dangerStep 0 u) v) t0).map flipSym, rfl⟩
+    obtain ⟨o1, o2, O', hO⟩ := houts
+    have hadj : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p =
+        s1 :: flipSym o2 :: O' := by
+      have hO2 : (scanMids 0 p).map flipSym = o1 :: o2 :: O' := hO
+      rw [hp_eq, jAdjLive_init]
+      have ho2 : flipSym (flipSym (scanMid (dangerStep 0 u) v)) = flipSym o2 := by
+        have e := congrArg List.tail hO2
+        rw [hp_eq] at e
+        simp only [scanMids, List.map_cons, List.tail_cons] at e
+        have e2 := congrArg List.head? e
+        simp at e2
+        exact congrArg flipSym e2
+      have hoO : (scanMids (dangerStep (dangerStep 0 u) v) t0).map flipSym = O' := by
+        have e := congrArg List.tail (congrArg List.tail hO2)
+        rw [hp_eq] at e
+        simp only [scanMids, List.map_cons, List.tail_cons] at e
+        exact e
+      rw [ho2, hoO]
+    unfold tickWord
+    rw [show visitWord (p ++ s2 :: x :: t) =
+        visitAux 0 (p ++ s2 :: x :: t) from rfl,
+      visitAux_deadcopy_shape 0 p s2 x t hp hd, hO, hadj]
+    show cStep (o1 :: o2 :: (O' ++
+      [flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t)) = _
+    show s1 :: flipSym o2 :: (O' ++
+      [flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) = _
+    simp [List.append_assoc]
+  rw [hw]
+  exact not_badConfig_of_jHit_core p (p ++ s2 :: x :: t)
+    ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t)
+    hz_p hhit hmissAdj hTw
+
+
+
 /-- The fp1-nohit residue `p = [s1,s2,s1]` at an iterate
 whose word ends in `[s2,s2]`: discharged by the collapsed
 route with the `[s2,s2]`-ending tail condition. -/
