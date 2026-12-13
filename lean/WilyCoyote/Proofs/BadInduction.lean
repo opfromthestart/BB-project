@@ -6135,4 +6135,34 @@ theorem deadcopy_entry_formula (p : List Sym) (x : Sym) (t : List Sym)
   rw [List.foldl_append, hb1]
   rfl
 
+/-- Tick output at the `[s1, s1]` death with `x = s1`:
+prefix `[s1, s2, s1, s2]`. -/
+theorem tickWord_one_one_x1_prefix (t : List Sym)
+    (hz : ∀ z ∈ [s1, s1] ++ s2 :: s1 :: t, z ≠ s0) :
+    tickWord ([s1, s1] ++ s2 :: s1 :: t) = [s1, s2, s1, s2] ++ t := by
+  have hadj : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) [s1, s1] = [s1, s2] := by
+    rw [jAdjLive_init]
+    rfl
+  have h := tickWord_deadcopy_adjlive_form [s1, s1] s1 t hz
+    aliveFrom_one_one (by decide) (by decide)
+  rw [hadj] at h
+  have hb : flipSym (scanLast (([s1, s1]).foldl dangerStep 0) s2) = s1 := rfl
+  rw [hb] at h
+  exact h
+
+/-- Tick output at the `[s1, s1]` death with `x = s2`:
+prefix `[s1, s2, s1, s1]`. -/
+theorem tickWord_one_one_x2_prefix (t : List Sym)
+    (hz : ∀ z ∈ [s1, s1] ++ s2 :: s2 :: t, z ≠ s0) :
+    tickWord ([s1, s1] ++ s2 :: s2 :: t) = [s1, s2, s1, s1] ++ t := by
+  have hadj : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) [s1, s1] = [s1, s2] := by
+    rw [jAdjLive_init]
+    rfl
+  have h := tickWord_deadcopy_adjlive_form [s1, s1] s2 t hz
+    aliveFrom_one_one (by decide) (by decide)
+  rw [hadj] at h
+  have hb : flipSym (scanLast (([s1, s1]).foldl dangerStep 0) s2) = s1 := rfl
+  rw [hb] at h
+  exact h
+
 end WilyCoyote.Solved
