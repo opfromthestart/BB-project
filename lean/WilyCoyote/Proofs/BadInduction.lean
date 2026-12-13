@@ -9969,4 +9969,73 @@ theorem foldvec_transition_fold :
   decide
 
 
+
+/-- Suffix block `[s1, s1, s1, s1]` never folds
+to `2` when the mid-fold state is `0` or `3`
+(checked by `decide` after rewriting). -/
+theorem fold_append_one_one_one_one_ne_two_of_mid03 (u : List Sym) (a : Nat)
+    (hmid : u.foldl dangerStep a = 0 ∨ u.foldl dangerStep a = 3) :
+    (u ++ [s1, s1, s1, s1]).foldl dangerStep a ≠ 2 := by
+  rw [List.foldl_append]
+  rcases hmid with h | h <;> rw [h] <;> decide
+
+/-- Suffix block `[s2, s1, s1, s1]` never folds
+to `2` when the mid-fold state is `3`
+(fold value `3`). -/
+theorem fold_append_two_one_one_one_ne_two_of_mid3 (u : List Sym) (a : Nat)
+    (hmid : u.foldl dangerStep a = 3) :
+    (u ++ [s2, s1, s1, s1]).foldl dangerStep a ≠ 2 := by
+  rw [List.foldl_append]
+  rw [hmid]
+  decide
+
+/-- Ae3 canonical-split tail discharge: at a
+canonical ae=3 split the remaining tail `t'`
+ends in a good block with mid-fold state
+`0` or `3`; the `[s2,s1,s1,s1]` block at
+mid `0` folds to `2` but then `t'` ends in
+`[s1,s1,s1]`-suffix... precisely: either the
+fold avoids `2`, or the mid is `0` with block
+`[s2,s1,s1,s1]` (the kill-disjunct case of
+`hreg3`). -/
+theorem ae3_tail_fold_or_mid0 (t' : List Sym) (entry : Nat)
+    (he : entry ≤ 3)
+    (hmid03 : (t'.take (t'.length - 4)).foldl dangerStep entry = 0 ∨
+      (t'.take (t'.length - 4)).foldl dangerStep entry = 3)
+    (h : (∃ u, t' = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, t' = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, t' = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, t' = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, t' = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, t' = u ++ [s1, s1, s1, s1])) :
+    t'.foldl dangerStep entry ≠ 2 ∨
+      (∃ u, t' = u ++ [s2, s1, s1, s1]) := by
+  rcases h with ⟨u, hu⟩ | ⟨u, hu⟩ | ⟨u, hu⟩ | ⟨u, hu⟩ | ⟨u, hu⟩ | ⟨u, hu⟩
+  · left
+    rw [hu]
+    exact fold_append_one_one_two_two_ne_two u entry he
+  · left
+    rw [hu]
+    exact fold_append_two_one_two_two_ne_two u entry he
+  · left
+    rw [hu]
+    exact fold_append_one_two_one_one_ne_two u entry he
+  · left
+    rw [hu]
+    exact fold_append_one_two_two_two_ne_two u entry he
+  · right
+    exact ⟨u, hu⟩
+  · left
+    rw [hu]
+    rw [hu] at hmid03
+    have htake : (u ++ [s1, s1, s1, s1]).take ((u ++ [s1, s1, s1, s1]).length - 4) = u := by
+      have hlen : (u ++ [s1, s1, s1, s1]).length - 4 = u.length := by
+        simp only [List.length_append, List.length_cons, List.length_nil]
+        omega
+      rw [hlen]
+      exact List.take_left
+    rw [htake] at hmid03
+    exact fold_append_one_one_one_one_ne_two_of_mid03 u entry hmid03
+
+
 end WilyCoyote.Solved
