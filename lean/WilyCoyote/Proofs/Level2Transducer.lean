@@ -1859,7 +1859,389 @@ theorem not_badConfig_tickWord_of_extend_fold1_large
     · rw [jRun_idx_init]; omega
   exact not_badConfig_tickWord_of_extend_fold1 p y hz hp hd hhit hmissAdj
 
+/-- All prefixes of a word, as a list (for finite checks). -/
+def prefixesOf : List Sym → List (List Sym)
+  | [] => [[]]
+  | c :: w => [] :: (prefixesOf w).map (fun p => c :: p)
+
+theorem mem_prefixesOf_self (w : List Sym) : w ∈ prefixesOf w := by
+  induction w with
+  | nil => simp [prefixesOf]
+  | cons c w ih =>
+    simp only [prefixesOf, List.mem_cons, List.mem_map]
+    exact Or.inr ⟨w, ih, rfl⟩
+
+theorem nil_mem_prefixesOf (w : List Sym) : [] ∈ prefixesOf w := by
+  cases w with
+  | nil => simp [prefixesOf]
+  | cons c w => simp [prefixesOf]
+
+theorem mem_prefixesOf_prepend (c : Sym) (p w : List Sym)
+    (h : p ∈ prefixesOf w) : (c :: p) ∈ prefixesOf (c :: w) := by
+  simp only [prefixesOf, List.mem_cons, List.mem_map]
+  exact Or.inr ⟨p, h, rfl⟩
+
+theorem mem_prefixesOf_append_single (p' : List Sym) (y' : Sym)
+    (x' : Sym) (t' : List Sym) :
+    (p' ++ [y']) ∈ prefixesOf (p' ++ y' :: x' :: t') := by
+  induction p' with
+  | nil =>
+    have h1 : ([] : List Sym) ∈ prefixesOf (x' :: t') :=
+      nil_mem_prefixesOf _
+    have h2 := mem_prefixesOf_prepend y' [] (x' :: t') h1
+    exact h2
+  | cons c p' ih =>
+    have h := mem_prefixesOf_prepend c (p' ++ [y']) (p' ++ y' :: x' :: t') ih
+    exact h
+
+/-- If no prefix fold of `Tw` hits 3, `Tw` has no death
+decomposition, so it is not bad. -/
+theorem not_badConfig_of_prefixes_ne_three (Tw : List Sym)
+    (h : (prefixesOf Tw).all (fun pre => !(pre.foldl dangerStep 0 == 3)) =
+      true) :
+    ¬ BadConfig Tw := by
+  rintro ⟨p', y', x', t', o1, o2, O', hw', -, hd', -, -, -, -⟩
+  have hmem : (p' ++ [y']) ∈ prefixesOf Tw := by
+    rw [hw']
+    exact mem_prefixesOf_append_single p' y' x' t'
+  have hall := List.all_eq_true.mp h _ hmem
+  have hfold : ((p' ++ [y']).foldl dangerStep 0) = 3 := by
+    rw [List.foldl_append]
+    simp only [List.foldl_cons, List.foldl_nil]
+    exact hd'
+  rw [hfold] at hall
+  simp at hall
+
+/-- Finite output check: `[1,1,1,2,2,1,1,2,2]` (the fold-1 small
+output for prefixes `[s1,s2,s1,s1]` / `[s2,s1,s2,s1]`). It dies at
+its fifth cell (and again at the eighth-cell decomposition), but
+in both death decompositions the region fold ends at 3. -/
+theorem not_badConfig_tw2 :
+    ¬ BadConfig [s1, s1, s1, s2, s2, s1, s1, s2, s2] := by
+  rintro ⟨p', y', x', t', o1, o2, O', hw', halive', hd', hO', -, hreg', -⟩
+  have hlen : p'.length ≤ 7 := by
+    have h2 := congrArg List.length hw'
+    have e1 : ([s1, s1, s1, s2, s2, s1, s1, s2, s2] : List Sym).length = 9 :=
+      rfl
+    have e2 : (p' ++ y' :: x' :: t').length = p'.length + t'.length + 2 := by
+      rw [List.length_append]
+      simp only [List.length_cons]
+      omega
+    omega
+  have hfold2 : p'.foldl dangerStep 0 = 2 ∧ y' = s2 :=
+    death_eq_two_s2 p' y' x' t' (by
+      intro z hzmem
+      rw [← hw'] at hzmem
+      cases z with
+      | s0 => simp at hzmem
+      | s1 => simp
+      | s2 => simp)
+      halive' hd'
+  obtain ⟨hfold2eq, hy2⟩ := hfold2
+  subst hy2
+  have h3abs : ∀ u : List Sym, (u.foldl dangerStep 3) = 3 := by
+    intro u
+    induction u with
+    | nil => rfl
+    | cons c u ih =>
+      simp only [List.foldl_cons]
+      have ec : dangerStep 3 c = 3 := by cases c <;> rfl
+      rw [ec]
+      exact ih
+  cases p' with
+  | nil => simp at hfold2eq
+  | cons c1 p1 =>
+    cases p1 with
+    | nil =>
+      cases c1 with
+      | s0 => simp at hw'
+      | s1 =>
+        simp only [List.foldl_cons, List.foldl_nil] at hfold2eq
+        exact absurd hfold2eq (by decide)
+      | s2 => simp at hw'
+    | cons c2 p2 =>
+      cases p2 with
+      | nil =>
+        cases c1 with
+        | s0 => simp at hw'
+        | s1 =>
+          cases c2 with
+          | s0 => simp at hw'
+          | s1 => simp at hw'
+          | s2 =>
+            simp only [List.foldl_cons, List.foldl_nil] at hfold2eq
+            exact absurd hfold2eq (by decide)
+        | s2 => simp at hw'
+      | cons c3 p3 =>
+        cases p3 with
+        | nil =>
+          cases c1 with
+          | s0 => simp at hw'
+          | s1 =>
+            cases c2 with
+            | s0 => simp at hw'
+            | s1 =>
+              cases c3 with
+              | s0 => simp at hw'
+              | s1 =>
+                simp only [List.foldl_cons, List.foldl_nil] at hfold2eq
+                exact absurd hfold2eq (by decide)
+              | s2 => simp at hw'
+            | s2 => simp at hw'
+          | s2 => simp at hw'
+        | cons c4 p4 =>
+          cases p4 with
+          | nil =>
+            cases c1 with
+            | s0 => simp at hw'
+            | s1 =>
+              cases c2 with
+              | s0 => simp at hw'
+              | s1 =>
+                cases c3 with
+                | s0 => simp at hw'
+                | s1 =>
+                  cases c4 with
+                  | s0 => simp at hw'
+                  | s1 => simp at hw'
+                  | s2 =>
+                    have htail : x' :: t' = [s1, s1, s2, s2] := by
+                      have h := hw'
+                      simp only [List.cons_append] at h
+                      injection h with hh1 hh2
+                      injection hh2 with hh3 hh4
+                      injection hh4 with hh5 hh6
+                      injection hh6 with hh7 hh8
+                      injection hh8 with hh9 hh10
+                      exact hh10.symm
+                    injection htail with hx' ht'
+                    subst hx'
+                    subst ht'
+                    have hscan : (scanMids 0 [s1, s1, s1, s2]).map flipSym =
+                        s2 :: s1 :: [s2, s1] := by
+                      simp [scanMids, dangerStep, scanMid, flipSym]
+                    rw [hscan] at hO'
+                    simp at hO'
+                    obtain ⟨-, ho2, hO'O⟩ := hO'
+                    subst ho2
+                    subst hO'O
+                    exact absurd hreg' (by decide)
+                | s2 => simp at hw'
+              | s2 => simp at hw'
+            | s2 => simp at hw'
+          | cons c5 p5 =>
+            cases c1 with
+            | s0 => simp at hw'
+            | s1 =>
+              cases c2 with
+              | s0 => simp at hw'
+              | s1 =>
+                cases c3 with
+                | s0 => simp at hw'
+                | s1 =>
+                  cases c4 with
+                  | s0 => simp at hw'
+                  | s1 => simp at hw'
+                  | s2 =>
+                    cases c5 with
+                    | s0 => simp at hw'
+                    | s1 =>
+                      cases p5 with
+                      | nil =>
+                        simp only [List.foldl_cons, List.foldl_nil] at hfold2eq
+                        exact absurd hfold2eq (by decide)
+                      | cons c6 p6 =>
+                        cases c6 with
+                        | s0 => simp at hw'
+                        | s1 =>
+                          cases p6 with
+                          | nil =>
+                            simp only [List.foldl_cons, List.foldl_nil] at hfold2eq
+                            exact absurd hfold2eq (by decide)
+                          | cons c7 p7 =>
+                            cases c7 with
+                            | s0 => simp at hw'
+                            | s1 =>
+                              cases p7 with
+                              | nil =>
+                                have htail : x' :: t' = [s2] := by
+                                  have h := hw'
+                                  simp only [List.cons_append] at h
+                                  injection h with hh1 hh2
+                                  injection hh2 with hh3 hh4
+                                  injection hh4 with hh5 hh6
+                                  injection hh6 with hh7 hh8
+                                  injection hh8 with hh9 hh10
+                                  injection hh10 with hh11 hh12
+                                  injection hh12 with hh13 hh14
+                                  injection hh14 with hh15 hh16
+                                  exact hh16.symm
+                                injection htail with hx' ht'
+                                subst hx'
+                                subst ht'
+                                have hscan : (scanMids 0
+                                    [s1, s1, s1, s2, s1, s1, s1]).map flipSym =
+                                    s2 :: s1 :: [s2, s1, s2, s2, s1] := by
+                                  simp [scanMids, dangerStep, scanMid,
+                                    flipSym]
+                                rw [hscan] at hO'
+                                simp at hO'
+                                obtain ⟨-, ho2, hO'O⟩ := hO'
+                                subst ho2
+                                subst hO'O
+                                exact absurd hreg' (by decide)
+                              | cons c8 p8 =>
+                                simp only [List.length_cons] at hlen
+                                omega
+                            | s2 => simp at hw'
+                        | s2 => simp at hw'
+                    | s2 =>
+                      change (([s1, s1, s1, s2, s2] : List Sym) ++ p5).foldl
+                        dangerStep 0 = 2 at hfold2eq
+                      rw [List.foldl_append,
+                        show ([s1, s1, s1, s2, s2] : List Sym).foldl
+                          dangerStep 0 = 3 from rfl, h3abs] at hfold2eq
+                      exact absurd hfold2eq (by decide)
+                | s2 => simp at hw'
+              | s2 => simp at hw'
+            | s2 => simp at hw'
+
+/-- Finite output check: `[1,1,2,1,1,2,2]` (the fold-1 small output
+for prefixes `[s2,s1]` / `[s1,s2]`) dies at its third cell, but the
+region fold ends at 3, so it is not bad. -/
+theorem not_badConfig_tw1 :
+    ¬ BadConfig [s1, s1, s2, s1, s1, s2, s2] := by
+  rintro ⟨p', y', x', t', o1, o2, O', hw', halive', hd', hO', -, hreg', -⟩
+  have hlen : p'.length ≤ 5 := by
+    have h2 := congrArg List.length hw'
+    have e1 : ([s1, s1, s2, s1, s1, s2, s2] : List Sym).length = 7 := rfl
+    have e2 : (p' ++ y' :: x' :: t').length = p'.length + t'.length + 2 := by
+      rw [List.length_append]
+      simp only [List.length_cons]
+      omega
+    omega
+  have hfold2 : p'.foldl dangerStep 0 = 2 ∧ y' = s2 :=
+    death_eq_two_s2 p' y' x' t' (by
+      intro z hzmem
+      rw [← hw'] at hzmem
+      cases z with
+      | s0 => simp at hzmem
+      | s1 => simp
+      | s2 => simp)
+      halive' hd'
+  obtain ⟨hfold2eq, hy2⟩ := hfold2
+  subst hy2
+  have h3abs : ∀ u : List Sym, (u.foldl dangerStep 3) = 3 := by
+    intro u
+    induction u with
+    | nil => rfl
+    | cons c u ih =>
+      simp only [List.foldl_cons]
+      have ec : dangerStep 3 c = 3 := by cases c <;> rfl
+      rw [ec]
+      exact ih
+  cases p' with
+  | nil => simp at hfold2eq
+  | cons c1 p1 =>
+    cases p1 with
+    | nil =>
+      simp only [List.foldl_cons, List.foldl_nil] at hfold2eq
+      cases c1 with
+      | s0 => simp at hw'
+      | s1 =>
+        have e : dangerStep 0 s1 = 1 := rfl
+        rw [e] at hfold2eq
+        exact absurd hfold2eq (by decide)
+      | s2 => simp at hw'
+    | cons c2 p2 =>
+      cases p2 with
+      | nil =>
+        cases c1 with
+        | s0 => simp at hw'
+        | s1 =>
+          cases c2 with
+          | s0 => simp at hw'
+          | s1 =>
+            -- p' = [s1, s1], y' = s2, x' = s1, t' = [s1, s2, s2]
+            have htail : x' :: t' = [s1, s1, s2, s2] := by
+              have h := hw'
+              simp only [List.cons_append] at h
+              injection h with hh1 hh2
+              injection hh2 with hh3 hh4
+              injection hh4 with hh5 hh6
+              exact hh6.symm
+            injection htail with hx' ht'
+            subst hx'
+            subst ht'
+            have hscan : (scanMids 0 [s1, s1]).map flipSym =
+                s2 :: s1 :: ([] : List Sym) := by
+              simp [scanMids, dangerStep, scanMid, flipSym]
+            rw [hscan] at hO'
+            have ho2 : o2 = s1 := by
+              simp at hO'
+              exact hO'.2.1.symm
+            have hO'O : O' = [] := by
+              simp at hO'
+              exact hO'.2.2
+            subst ho2
+            subst hO'O
+            exact absurd hreg' (by decide)
+          | s2 =>
+            have e : (List.foldl dangerStep 0 [s1, s2]) = 1 := rfl
+            simp only [List.foldl_cons, List.foldl_nil] at hfold2eq
+            rw [show dangerStep 0 s1 = 1 from rfl,
+              show dangerStep 1 s2 = 1 from rfl] at hfold2eq
+            exact absurd hfold2eq (by decide)
+        | s2 => simp at hw'
+      | cons c3 p3 =>
+        cases p3 with
+        | nil =>
+          cases c1 with
+          | s0 => simp at hw'
+          | s1 =>
+            cases c2 with
+            | s0 => simp at hw'
+            | s1 =>
+              cases c3 with
+              | s0 => simp at hw'
+              | s1 =>
+                have e : dangerStep 0 s1 = 1 := rfl
+                have e2 : dangerStep 1 s1 = 2 := rfl
+                have e3 : dangerStep 2 s1 = 0 := rfl
+                simp only [List.foldl_cons, List.foldl_nil] at hfold2eq
+                rw [e, e2, e3] at hfold2eq
+                exact absurd hfold2eq (by decide)
+              | s2 =>
+                have e : dangerStep 0 s1 = 1 := rfl
+                have e2 : dangerStep 1 s1 = 2 := rfl
+                have e3 : dangerStep 2 s2 = 3 := rfl
+                simp only [List.foldl_cons, List.foldl_nil] at hfold2eq
+                rw [e, e2, e3] at hfold2eq
+                exact absurd hfold2eq (by decide)
+            | s2 => simp at hw'
+          | s2 => simp at hw'
+        | cons c4 p4 =>
+          cases c1 with
+          | s0 => simp at hw'
+          | s1 =>
+            cases c2 with
+            | s0 => simp at hw'
+            | s1 =>
+              cases c3 with
+              | s0 => simp at hw'
+              | s1 => simp at hw'
+              | s2 =>
+                change (([s1, s1, s2] : List Sym) ++ c4 :: p4).foldl
+                  dangerStep 0 = 2 at hfold2eq
+                rw [List.foldl_append,
+                  show ([s1, s1, s2] : List Sym).foldl dangerStep 0 = 3
+                    from rfl, h3abs] at hfold2eq
+                exact absurd hfold2eq (by decide)
+            | s2 => simp at hw'
+          | s2 => simp at hw'
+
 end WilyCoyote.Solved
+
 
 
 
