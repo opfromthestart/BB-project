@@ -1556,4 +1556,186 @@ theorem not_badConfig_tickWord_of_deadcopy_ae2
     ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t)
     hz_p hhit hmissAdj hTw
 
+/-- First hitting cell of the danger fold: if the fold of `A`
+from state `a ≠ 3` ends at 3, some cell steps to 3 and every
+earlier cell misses. -/
+theorem exists_first_fold_three_gen : ∀ (a : Nat), a ≠ 3 → ∀ (A : List Sym),
+    A.foldl dangerStep a = 3 →
+    ∃ pre z post, A = pre ++ z :: post ∧
+      dangerStep (pre.foldl dangerStep a) z = 3 ∧
+      (∀ u v w, A = u ++ v :: w →
+        dangerStep (u.foldl dangerStep a) v = 3 → pre.length ≤ u.length) := by
+  intro a ha A
+  induction A generalizing a with
+  | nil =>
+    intro hA
+    simp only [List.foldl_nil] at hA
+    exact absurd hA ha
+  | cons c A ih =>
+    intro hA
+    by_cases hc : dangerStep a c = 3
+    · refine ⟨[], c, A, by simp, by simpa using hc, ?_⟩
+      intro u v w huv _
+      simp
+    · have hA' : A.foldl dangerStep (dangerStep a c) = 3 := hA
+      obtain ⟨pre, z, post, hAeq, hz3, hmin⟩ :=
+        ih (dangerStep a c) hc hA'
+      refine ⟨c :: pre, z, post, by simp [hAeq], ?_, ?_⟩
+      · have hfold : ((c :: pre).foldl dangerStep a) =
+            pre.foldl dangerStep (dangerStep a c) := rfl
+        rw [hfold]
+        exact hz3
+      · intro u v w huv hv3
+        cases u with
+        | nil =>
+          simp only [List.nil_append, List.cons.injEq] at huv
+          obtain ⟨hvc, -⟩ := huv
+          subst hvc
+          simp at hv3
+          rw [hv3] at hc
+          exact absurd rfl hc
+        | cons c1 u1 =>
+          simp only [List.cons_append, List.cons.injEq] at huv
+          obtain ⟨hcc, huv⟩ := huv
+          subst hcc
+          have hv3' : dangerStep (u1.foldl dangerStep (dangerStep a c)) v = 3 := hv3
+          have hle := hmin u1 v w huv hv3'
+          simp
+          omega
+
+theorem exists_first_fold_three (A : List Sym)
+    (hA : A.foldl dangerStep 0 = 3) :
+    ∃ pre z post, A = pre ++ z :: post ∧
+      dangerStep (pre.foldl dangerStep 0) z = 3 ∧
+      (∀ u v w, A = u ++ v :: w →
+        dangerStep (u.foldl dangerStep 0) v = 3 → pre.length ≤ u.length) :=
+  exists_first_fold_three_gen 0 (by decide) A hA
+
+
+/-- Fold-three-prefix closer: if `Tw = A ++ B` and the danger
+fold over `A` hits 3 at a first cell `pre ++ [z]`, then `Tw` is
+not bad, provided the remaining witness case `p' = pre` (death
+exactly at the hitting cell) has region ≠ 2 or a killing suffix.
+Extending and later-death witnesses contradict their own
+aliveness at the hitting cell. -/
+theorem not_badConfig_of_fold_three_prefix (A B Tw : List Sym)
+    (hTw : Tw = A ++ B)
+    (hfoldA : (A.foldl dangerStep 0) = 3)
+    (hreg : ∀ (pre : List Sym) (z : Sym) (post : List Sym)
+      (o1 o2 : Sym) (O' : List Sym),
+      A = pre ++ z :: post →
+      dangerStep (pre.foldl dangerStep 0) z = 3 →
+      (∀ u v w, A = u ++ v :: w →
+        dangerStep (u.foldl dangerStep 0) v = 3 → pre.length ≤ u.length) →
+      (scanMids 0 pre).map flipSym = o1 :: o2 :: O' →
+      ∀ (x' : Sym) (t' : List Sym), post ++ B = x' :: t' →
+        (((O' ++
+          [flipSym (scanLast (pre.foldl dangerStep 0) z), flipSym x'] ++
+            t').foldl dangerStep (dangerStep 1 (flipSym o2))) ≠ 2 ∨
+          (∃ u s, Kills s ∧ t' = u ++ s))) :
+    ¬ BadConfig Tw := by
+  obtain ⟨pre, z, post, hAeq, hz3, hmin⟩ := exists_first_fold_three A hfoldA
+  rintro ⟨p', y', x', t', o1, o2, O', hw', halive', hd', hO', -, hreg', hnokill'⟩
+  rw [hTw] at hw'
+  have heq : A ++ B = p' ++ (y' :: x' :: t') := hw'
+  rcases (List.append_eq_append_iff.mp heq) with h | h
+  · -- death prefix extends A: hitting cell lies inside p', contra aliveness
+    exfalso
+    obtain ⟨bs, hp'eq, -⟩ := h
+    have hle : dangerStep (pre.foldl dangerStep 0) z ≤ 2 :=
+      halive' pre z (post ++ bs) (by
+        rw [hp'eq, hAeq]
+        simp [List.append_assoc])
+    omega
+  · obtain ⟨bs, hAeq2, hBeq⟩ := h
+    cases bs with
+    | nil =>
+      simp only [List.append_nil] at hAeq2
+      -- p' = A: hitting cell inside p', contra aliveness
+      exfalso
+      have hle : dangerStep (pre.foldl dangerStep 0) z ≤ 2 :=
+        halive' pre z post (by rw [← hAeq2]; exact hAeq)
+      omega
+    | cons z0 bs' =>
+      -- A = p' ++ z0 :: bs', B = z0'... death cell y' = z0
+      have hyz0 : y' = z0 := by
+        have e := congrArg List.head? hBeq
+        simp at e
+        exact e
+      -- hd' is a hit at position |p'|; minimality: |pre| ≤ |p'|
+      have hhitp' : dangerStep (p'.foldl dangerStep 0) y' = 3 := hd'
+      have hAeqp' : A = p' ++ y' :: bs' := by
+        rw [hAeq2, hyz0]
+      have hle := hmin p' y' bs' hAeqp' hhitp'
+      -- case |p'| = |pre|: p' = pre, death at the hitting cell: use hreg
+      have h1 : pre ++ z :: post = p' ++ y' :: bs' := by
+        rw [← hAeq, ← hAeqp']
+      rcases (List.append_eq_append_iff.mp h1) with h | h
+      · -- p' = pre ++ bs1, z :: post = bs1 ++ (y' :: bs')
+        obtain ⟨bs1, hp'eq, hzeq⟩ := h
+        cases bs1 with
+        | nil =>
+          simp only [List.append_nil, List.nil_append] at hp'eq hzeq
+          have hyz : y' = z := by
+            have e := congrArg List.head? hzeq
+            simp at e
+            exact e.symm
+          have heq2 : (pre ++ z :: post) ++ B = pre ++ z :: x' :: t' := by
+            calc (pre ++ z :: post) ++ B = A ++ B := by rw [← hAeq]
+            _ = p' ++ y' :: x' :: t' := heq
+            _ = pre ++ z :: x' :: t' := by rw [hp'eq, hyz]
+          have hpostB : post ++ B = x' :: t' := by
+            have e2 : pre ++ (z :: (post ++ B)) = pre ++ z :: x' :: t' := by
+              rwa [List.append_assoc] at heq2
+            have e3 := congrArg (List.drop pre.length) e2
+            simp at e3
+            exact e3
+          rw [hp'eq, hyz] at hreg'
+          rw [hp'eq] at hO'
+          rcases hreg pre z post o1 o2 O' hAeq hz3 hmin hO' x' t' hpostB with
+            hne | hkill
+          · exact hne hreg'
+          · exact hnokill' hkill
+        | cons c1 bs2 =>
+          exfalso
+          have hzc1 : z = c1 := by
+            have e := congrArg List.head? hzeq
+            simp at e
+            exact e
+          subst hzc1
+          have hle2 : dangerStep (pre.foldl dangerStep 0) z ≤ 2 :=
+            halive' pre z bs2 hp'eq
+          omega
+      · -- pre = p' ++ bs1, y' :: bs' = bs1 ++ (z :: post)
+        obtain ⟨bs1, hpreq, hzeq⟩ := h
+        cases bs1 with
+        | nil =>
+          simp only [List.append_nil, List.nil_append] at hpreq hzeq
+          have hyz : y' = z := by
+            have e := congrArg List.head? hzeq
+            simp at e
+            exact e
+          have heq2 : (pre ++ z :: post) ++ B = pre ++ z :: x' :: t' := by
+            calc (pre ++ z :: post) ++ B = A ++ B := by rw [← hAeq]
+            _ = p' ++ y' :: x' :: t' := heq
+            _ = pre ++ z :: x' :: t' := by rw [← hpreq, hyz]
+          have hpostB : post ++ B = x' :: t' := by
+            have e2 : pre ++ (z :: (post ++ B)) = pre ++ z :: x' :: t' := by
+              rwa [List.append_assoc] at heq2
+            have e3 := congrArg (List.drop pre.length) e2
+            simp at e3
+            exact e3
+          rw [← hpreq, hyz] at hreg'
+          rw [← hpreq] at hO'
+          rcases hreg pre z post o1 o2 O' hAeq hz3 hmin hO' x' t' hpostB with
+            hne | hkill
+          · exact hne hreg'
+          · exact hnokill' hkill
+        | cons c1 bs2 =>
+          exfalso
+          have hlenpre : pre.length = p'.length + bs2.length + 1 := by
+            have h2 := congrArg List.length hpreq
+            simp only [List.length_append, List.length_cons] at h2
+            omega
+          omega
 end WilyCoyote.Solved
