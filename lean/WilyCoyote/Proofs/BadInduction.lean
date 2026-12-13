@@ -10789,4 +10789,329 @@ theorem entryp_three_of_pattern_ful_one_two_two (r : List Sym) (z x' : Sym)
   exact foldl_three _
 
 
+
+/-- Length at least three at a pattern-ful
+canonical split prefix: a zero-free alive
+pattern-ful (`(adRun 0 0 pre).2 = 3`) prefix
+folding to `2` has length `≥ 3`. Lengths `≤ 2`
+are decided directly: `[]` folds to `0`; `[s2]`
+folds to `2` but is pattern-free (output fold
+`1`); `[s1, s1]` folds to `2` pattern-free (the
+`adRun_one_one` state `(2, 0)`); `[s1, s2]` folds
+to `1`; and `[s2, s2]` is not alive. -/
+theorem three_le_length_of_pattern_ful_fold_two (pre : List Sym)
+    (hz : ∀ c ∈ pre, c ≠ s0) (halive : AliveFrom 0 pre)
+    (hd3 : (adRun 0 0 pre).2 = 3)
+    (hpf : pre.foldl dangerStep 0 = 2) :
+    3 ≤ pre.length := by
+  by_cases hlen : 3 ≤ pre.length
+  · exact hlen
+  · exfalso
+    have hlen' : pre.length = 0 ∨ pre.length = 1 ∨ pre.length = 2 := by omega
+    rcases hlen' with hlen' | hlen' | hlen'
+    · have hpre : pre = [] := by
+        cases pre with
+        | nil => rfl
+        | cons c tl =>
+          simp only [List.length_cons] at hlen'
+          omega
+      rw [hpre] at hpf
+      simp at hpf
+    · obtain ⟨c, hpre⟩ : ∃ c, pre = [c] := by
+        cases pre with
+        | nil =>
+          simp only [List.length_nil] at hlen'
+          omega
+        | cons c tl =>
+          cases tl with
+          | nil => exact ⟨c, rfl⟩
+          | cons c2 tl2 =>
+            simp only [List.length_cons] at hlen'
+            omega
+      have hc0 : c ≠ s0 := by
+        apply hz
+        rw [hpre]
+        simp
+      rw [hpre] at hpf hd3
+      cases c with
+      | s0 => exact absurd rfl hc0
+      | s1 =>
+        simp [dangerStep] at hpf
+      | s2 =>
+        have h1 : (adRun 0 0 [s2]).2 = 1 := by
+          simp [adRun, adStep, dangerStep, scanMid, flipSym]
+        rw [h1] at hd3
+        exact absurd hd3 (by decide)
+    · obtain ⟨c0, c1, hpre⟩ : ∃ c0 c1, pre = [c0, c1] := by
+        cases pre with
+        | nil =>
+          simp only [List.length_nil] at hlen'
+          omega
+        | cons c0 tl =>
+          cases tl with
+          | nil =>
+            simp only [List.length_cons, List.length_nil] at hlen'
+            omega
+          | cons c1 tl =>
+            cases tl with
+            | nil => exact ⟨c0, c1, rfl⟩
+            | cons c2 tl2 =>
+              simp only [List.length_cons] at hlen'
+              omega
+      have hc0 : c0 ≠ s0 := by
+        apply hz
+        rw [hpre]
+        simp
+      have hc1 : c1 ≠ s0 := by
+        apply hz
+        rw [hpre]
+        simp
+      rw [hpre] at hpf hd3 halive
+      cases c0 with
+      | s0 => exact absurd rfl hc0
+      | s1 =>
+        cases c1 with
+        | s0 => exact absurd rfl hc1
+        | s1 =>
+          have h1 : (adRun 0 0 [s1, s1]).2 = 0 := by
+            rw [adRun_one_one]
+          rw [h1] at hd3
+          exact absurd hd3 (by decide)
+        | s2 =>
+          simp [dangerStep] at hpf
+      | s2 =>
+        cases c1 with
+        | s0 => exact absurd rfl hc1
+        | s1 =>
+          simp [dangerStep] at hpf
+        | s2 =>
+          have hstep : dangerStep (dangerStep 0 s2) s2 ≤ 2 :=
+            halive [s2] s2 [] (by simp)
+          simp [dangerStep] at hstep
+
+/-- Third cell at a canonical ae=3 split with
+`A[1] = s2`: if `p = p0 :: p1 :: p2 :: rest` is
+alive from `0` and `scanMid (dangerStep 0 p0) p1 = s2`,
+then `p0 = s1`, `p1 = s1`, `p2 = s1`, and the third
+adjusted-live cell
+`flipSym (scanMid (dangerStep (dangerStep 0 p0) p1) p2)`
+is `s2`. The alive triples with second adjusted
+cell `s2` are only `(s1, s1, s1)`: `(s2, s2, _)` dies
+at the second cell and `(s1, s1, s2)` dies at the
+third. -/
+theorem third_cell_eq_s2_of_alive_scanMid_eq_s2 (p0 p1 p2 : Sym)
+    (rest : List Sym)
+    (halive : AliveFrom 0 (p0 :: p1 :: p2 :: rest))
+    (hz : ∀ c ∈ p0 :: p1 :: p2 :: rest, c ≠ s0)
+    (hscan : scanMid (dangerStep 0 p0) p1 = s2) :
+    p0 = s1 ∧ p1 = s1 ∧ p2 = s1 ∧
+      flipSym (scanMid (dangerStep (dangerStep 0 p0) p1) p2) = s2 := by
+  have hp0 : p0 ≠ s0 := hz p0 (by simp)
+  have hp1 : p1 ≠ s0 := hz p1 (by simp)
+  have hp2 : p2 ≠ s0 := hz p2 (by simp)
+  have hstep1 : dangerStep 0 p0 ≤ 2 := halive [] p0 (p1 :: p2 :: rest) (by simp)
+  have hstep2 : dangerStep (dangerStep 0 p0) p1 ≤ 2 :=
+    halive [p0] p1 (p2 :: rest) (by simp)
+  have hstep3 : dangerStep (dangerStep (dangerStep 0 p0) p1) p2 ≤ 2 :=
+    halive [p0, p1] p2 rest (by simp)
+  cases p0 with
+  | s0 => exact absurd rfl hp0
+  | s1 =>
+    cases p1 with
+    | s0 => exact absurd rfl hp1
+    | s1 =>
+      cases p2 with
+      | s0 => exact absurd rfl hp2
+      | s1 => exact ⟨rfl, rfl, rfl, by decide⟩
+      | s2 =>
+        simp [dangerStep] at hstep3
+    | s2 =>
+      have hbad : flipSym s2 = s2 := hscan
+      simp [flipSym] at hbad
+  | s2 =>
+    cases p1 with
+    | s0 => exact absurd rfl hp1
+    | s1 =>
+      simp [scanMid, dangerStep] at hscan
+    | s2 =>
+      simp [dangerStep] at hstep2
+
+/-- First three adjusted-live cells at a
+canonical ae=3 split: if `p` has length `≥ 3`,
+is alive and zero-free, `A = jAdjLive init p`
+splits as `pre ++ z :: post` with `3 ≤ pre.length`
+and `A[1] = s2` (i.e. the second cell of `pre`
+is `s2`), then `pre` begins `[s1, s2, s2]`. -/
+theorem prefix_three_of_jAdjLive (p pre : List Sym) (z : Sym) (post : List Sym)
+    (A : List Sym)
+    (hA : A = jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p)
+    (hsplit : A = pre ++ z :: post)
+    (hlenpre : 3 ≤ pre.length)
+    (hz : ∀ c ∈ p, c ≠ s0) (halive : AliveFrom 0 p)
+    (hA1 : ∃ u, pre = s1 :: s2 :: u) :
+    ∃ r, pre = s1 :: s2 :: s2 :: r := by
+  obtain ⟨u, hu⟩ := hA1
+  -- `p` has at least three cells (the split has
+  -- length at least `3 + 1`, and `jAdjLive`
+  -- preserves length).
+  have hlenA : A.length = p.length := by
+    rw [hA]
+    exact jAdjLive_length _ _
+  have hlenp : 3 ≤ p.length := by
+    have h1 := congrArg List.length hsplit
+    rw [hlenA] at h1
+    simp only [List.length_append, List.length_cons] at h1
+    omega
+  obtain ⟨p0, p1, p2, rest, hp⟩ : ∃ p0 p1 p2 rest, p = p0 :: p1 :: p2 :: rest := by
+    cases p with
+    | nil => simp at hlenp
+    | cons p0 p =>
+      cases p with
+      | nil => simp at hlenp
+      | cons p1 p =>
+        cases p with
+        | nil => simp at hlenp
+        | cons p2 rest => exact ⟨p0, p1, p2, rest, rfl⟩
+  -- The first three cells of `A` from `jAdjLive_init`.
+  have hAform : A = s1 :: flipSym (flipSym (scanMid (dangerStep 0 p0) p1)) ::
+      (scanMids (dangerStep (dangerStep 0 p0) p1) (p2 :: rest)).map flipSym := by
+    rw [hA, hp]
+    exact jAdjLive_init p0 p1 (p2 :: rest)
+  have hflip2 : ∀ c : Sym, flipSym (flipSym c) = c := by
+    intro c
+    cases c <;> rfl
+  rw [hflip2] at hAform
+  -- `A[1] = s2` gives the scanMid condition.
+  have hA1eq : scanMid (dangerStep 0 p0) p1 = s2 := by
+    have hpre1 : pre = s1 :: s2 :: u := hu
+    have htake : A.take 2 = [s1, s2] := by
+      rw [hsplit, hpre1]
+      simp [List.take_append]
+    rw [hAform] at htake
+    have h := congrArg (fun l => l.drop 1 |>.head?) htake
+    simp at h
+    exact h
+  have halive' : AliveFrom 0 (p0 :: p1 :: p2 :: rest) := by
+    rw [← hp]
+    exact halive
+  have hz' : ∀ c ∈ p0 :: p1 :: p2 :: rest, c ≠ s0 := by
+    intro c hc
+    apply hz
+    rw [hp]
+    exact hc
+  obtain ⟨hp0, hp1, hp2, hthird⟩ :=
+    third_cell_eq_s2_of_alive_scanMid_eq_s2 p0 p1 p2 rest halive' hz' hA1eq
+  -- The third cell of `A` is `s2`, and `pre` has
+  -- it as its third cell since `3 ≤ pre.length`.
+  have hA2 : A.take 3 = [s1, s2, s2] := by
+    rw [hAform]
+    simp only [scanMids, List.map_cons]
+    rw [hA1eq, hthird]
+    rfl
+  have hpre3 : pre.take 3 = [s1, s2, s2] := by
+    rw [← hA2]
+    rw [hsplit]
+    have htake : (pre ++ z :: post).take 3 = pre.take 3 := by
+      have hlen : 3 ≤ pre.length := hlenpre
+      have h := List.take_append_of_le_length (l₁ := pre) (l₂ := z :: post) (i := 3) (by omega)
+      exact h
+    exact htake.symm
+  cases pre with
+  | nil =>
+    simp only [List.length_nil] at hlenpre
+    omega
+  | cons c0 pre1 =>
+    cases pre1 with
+    | nil =>
+      simp only [List.length_cons, List.length_nil] at hlenpre
+      omega
+    | cons c1 pre2 =>
+      cases pre2 with
+      | nil =>
+        simp only [List.length_cons, List.length_nil] at hlenpre
+        omega
+      | cons c2 pre3 =>
+        have h0 : c0 = s1 := by
+          have h := congrArg List.head? hpre3
+          simp at h
+          exact h
+        have h1 : c1 = s2 := by
+          have h := congrArg (fun l => l.drop 1 |>.head?) hpre3
+          simp at h
+          exact h
+        have h2 : c2 = s2 := by
+          have h := congrArg (fun l => l.drop 2 |>.head?) hpre3
+          simp at h
+          exact h
+        exact ⟨pre3, by rw [h0, h1, h2]⟩
+
+
+
+/-- Combined entry computation at a canonical
+ae=3 split: given the canonical split
+`pre ++ z :: post` of `A = jAdjLive init p`
+with `p` alive and zero-free, `pre` alive, the
+split death, and outputs `o1 :: o2 :: O'`, the
+entry into the region tail is `0` or `3`,
+except possibly `pre = [s1, s1, s1, s2]`. The
+pattern-ful branch uses the explicit
+prefix-shape hypothesis `hpatful_shape`
+(pattern-ful `pre` begins `[s1, s2, s2]`,
+extracted by `prefix_three_of_jAdjLive` when
+`A[1] = s2`); discharging it unconditionally
+from minimality is the remaining glue. The
+pattern-free branch uses the `[s1, s1]` start
+hypothesis `hstart_free`. -/
+theorem entryp_or_exceptional_of_canonical_split (p pre : List Sym) (z : Sym)
+    (post : List Sym) (o1 o2 : Sym) (O' : List Sym) (x' : Sym)
+    (hzp : ∀ c ∈ p, c ≠ s0)
+    (halivep : AliveFrom 0 p)
+    (halivepre : AliveFrom 0 pre)
+    (hA : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ z :: post)
+    (hdeath : dangerStep (pre.foldl dangerStep 0) z = 3)
+    (hO : (scanMids 0 pre).map flipSym = o1 :: o2 :: O')
+    (hpatful_shape : (adRun 0 0 pre).2 = 3 → ∃ r, pre = [s1, s2, s2] ++ r)
+    (hstart_free : (adRun 0 0 pre).2 ≠ 3 → ∃ r, pre = s1 :: s1 :: r) :
+    ((O' ++ [flipSym (scanLast (pre.foldl dangerStep 0) z), flipSym x']).foldl
+        dangerStep (dangerStep 1 (flipSym o2)) = 0 ∨
+      (O' ++ [flipSym (scanLast (pre.foldl dangerStep 0) z), flipSym x']).foldl
+        dangerStep (dangerStep 1 (flipSym o2)) = 3) ∨
+      pre = [s1, s1, s1, s2] := by
+  have hzA : ∀ c ∈ pre ++ z :: post, c ≠ s0 := by
+    intro c hc
+    have hmem : c ∈ jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p := by
+      rw [hA]
+      exact hc
+    exact hz_jAdjLive _ _ hzp c hmem
+  have hzpre : ∀ c ∈ pre ++ [z], c ≠ s0 := by
+    intro c hc
+    apply hzA
+    rcases List.mem_append.mp hc with h | h
+    · exact List.mem_append_left _ h
+    · have hcz : c = z := by simpa using h
+      rw [hcz]
+      exact List.mem_append_right _ (by simp)
+  obtain ⟨hpf, hz2⟩ :=
+    fold_two_and_z_s2_of_split_death pre z post hzA halivepre hdeath
+  by_cases hpat : (adRun 0 0 pre).2 = 3
+  · left
+    right
+    obtain ⟨r, hr⟩ := hpatful_shape hpat
+    have hO' : (scanMids 0 ([s1, s2, s2] ++ r)).map flipSym = o1 :: o2 :: O' := by
+      rw [← hr]
+      exact hO
+    have hentry := entryp_three_of_pattern_ful_one_two_two r z x' o1 o2 O'
+      (by rw [← hr]; exact hpf) hz2 hO'
+    rw [← hr] at hentry
+    exact hentry
+  · have hstart := hstart_free hpat
+    rcases entryp_zero_three_of_pattern_free pre z o1 o2 O' x' hzpre halivepre
+        hpat hstart hpf hz2 hO with
+      hentry | hexc
+    · left
+      exact hentry
+    · right
+      exact hexc
+
+
 end WilyCoyote.Solved
