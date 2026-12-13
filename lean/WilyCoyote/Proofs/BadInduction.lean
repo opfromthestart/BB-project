@@ -984,4 +984,89 @@ theorem adjMiss_of_a2_ne_three' (p : List Sym)
       (pre.foldl dangerStep 0) ≠ 3 :=
   adjMiss_of_a2_ne_three p ha2
 
+/-- Concrete tick shape for the unique fp1 no-hit death prefix
+`[s1, s2, s1]`: the output is `[s1, s1, s1]` (the adjusted live
+outputs) followed by the copied block `[s1, flipSym x] ++ t`. -/
+theorem tickWord_fp1_nohit_shape (x : Sym) (t : List Sym) (hx : x ≠ s0) :
+    tickWord ([s1, s2, s1] ++ s2 :: x :: t) =
+      [s1, s1, s1] ++ ([s1, flipSym x] ++ t) := by
+  have hp : AliveFrom 0 [s1, s2, s1] := by
+    intro u y tt huv
+    have hlen := congrArg List.length huv
+    simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+    cases u with
+    | nil =>
+      simp at huv
+      obtain ⟨rfl, rfl, -⟩ := huv
+      decide
+    | cons c1 u1 =>
+      cases u1 with
+      | nil =>
+        simp at huv ⊢
+        obtain ⟨rfl, rfl, -⟩ := huv
+        decide
+      | cons c2 u2 =>
+        cases u2 with
+        | nil =>
+          simp at huv ⊢
+          obtain ⟨rfl, rfl, rfl, -⟩ := huv
+          decide
+        | cons c3 u3 =>
+          cases u3 with
+          | nil =>
+            simp at huv ⊢
+          | cons c4 u4 =>
+            exfalso
+            have hh := congrArg List.length huv
+            simp only [List.length_cons, List.length_append,
+              List.length_nil] at hh
+            omega
+  have hshape := visitAux_deadcopy_shape 0 [s1, s2, s1] s2 x t hp (by decide)
+  show cStep (visitWord _) = _
+  rw [show visitWord ([s1, s2, s1] ++ s2 :: x :: t) =
+      visitAux 0 ([s1, s2, s1] ++ s2 :: x :: t) from rfl, hshape]
+  have houts : (scanMids 0 [s1, s2, s1]).map flipSym = [s2, s2, s1] := rfl
+  have hlast : flipSym (scanLast (List.foldl dangerStep 0 [s1, s2, s1]) s2) =
+      s1 := rfl
+  rw [houts, hlast]
+  cases x with
+  | s0 => exact absurd rfl hx
+  | s1 => rfl
+  | s2 => rfl
+
+/-- The adjusted live outputs of `[s1, s1, s1]` miss the danger
+state 3 (prefix folds are 1, 2, 0). -/
+theorem miss_prefixes_one_one_one :
+    ∀ pre post, ([s1, s1, s1] : List Sym) = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3 := by
+  intro pre post hpre
+  have hlen := congrArg List.length hpre
+  simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+  cases pre with
+  | nil => simp
+  | cons c1 pre1 =>
+    cases pre1 with
+    | nil =>
+      simp at hpre ⊢
+      obtain rfl := hpre.1
+      decide
+    | cons c2 pre2 =>
+      cases pre2 with
+      | nil =>
+        simp at hpre ⊢
+        obtain ⟨rfl, rfl, -⟩ := hpre
+        decide
+      | cons c3 pre3 =>
+        cases pre3 with
+        | nil =>
+          simp at hpre ⊢
+          obtain ⟨rfl, rfl, rfl, -⟩ := hpre
+          decide
+        | cons c4 pre4 =>
+          exfalso
+          have hh := congrArg List.length hpre
+          simp only [List.length_cons, List.length_append,
+            List.length_nil] at hh
+          omega
+
 end WilyCoyote.Solved
