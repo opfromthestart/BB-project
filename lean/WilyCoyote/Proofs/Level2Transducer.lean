@@ -1927,6 +1927,442 @@ theorem not_badConfig_of_adjlive_append_block
       rw [hfold, hz'] at hmiss
       exact hmiss hd'
 
+/-- Fold-0 ending predecessor with adjusted end 0 or 1: forcing
+`(fold p, y) = (2, s1)` gives output `adjlive ++ [s2,s2]` when
+`|p| ≥ 2`; adjusted prefixes miss 3 (endpoint ≠ 3), and the block
+`[s2,s2]` has no death-shaped decomposition stepping to 3 from end
+state 0 or 1 (the only step to 3 would exhaust the block).  The sole
+short live input is `p=[s2]`, `y=s1`, whose output is checked by
+`decide` through the same generic closer with `A=[s1]`. -/
+theorem not_badConfig_tickWord_of_extend_fold0_ae01
+    (p : List Sym) (y : Sym)
+    (hz : ∀ z ∈ p, z ≠ s0) (hy : y ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 0)
+    (hae : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 0 ∨
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 1) :
+    ¬ BadConfig (tickWord (p ++ [y])) := by
+  have hfoldle : p.foldl dangerStep 0 ≤ 2 :=
+    fold_le_two_of_alive p 0 (by decide) hp
+  have hfold2 : p.foldl dangerStep 0 = 2 ∧ y = s1 := by
+    have hdisj : p.foldl dangerStep 0 = 0 ∨ p.foldl dangerStep 0 = 1 ∨
+        p.foldl dangerStep 0 = 2 := by omega
+    rcases hdisj with h | h | h
+    · rw [h] at hd
+      cases y with
+      | s0 => exact absurd rfl hy
+      | s1 =>
+        have e : dangerStep 0 s1 = 1 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+      | s2 =>
+        have e : dangerStep 0 s2 = 2 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+    · rw [h] at hd
+      cases y with
+      | s0 => exact absurd rfl hy
+      | s1 =>
+        have e : dangerStep 1 s1 = 2 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+      | s2 =>
+        have e : dangerStep 1 s2 = 1 := rfl
+        rw [e] at hd
+        exact absurd hd (by decide)
+    · refine ⟨h, ?_⟩
+      cases y with
+      | s0 => exact absurd rfl hy
+      | s1 => rfl
+      | s2 =>
+        have e : dangerStep 2 s2 = 3 := rfl
+        rw [h, e] at hd
+        exact absurd hd (by decide)
+  obtain ⟨hfold2eq, hy1⟩ := hfold2
+  subst hy1
+  have hae0 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≠ 3 := by
+    rcases hae with h | h <;> rw [h] <;> decide
+  have hmissAdj : ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3 :=
+    adjMiss_of_a2_ne_three p hae0
+  have hblock_s2s2 : ∀ (ae : Nat) (bpre : List Sym) (y'' x'' : Sym)
+      (t'' : List Sym),
+      ([s2, s2] : List Sym) = bpre ++ y'' :: x'' :: t'' →
+      (ae = 0 ∨ ae = 1) →
+      dangerStep (bpre.foldl dangerStep ae) y'' ≠ 3 := by
+    intro ae bpre y'' x'' t'' hb hae'
+    have h2 := congrArg List.length hb
+    simp only [List.length_append, List.length_cons] at h2
+    have hb0 : bpre = [] := by
+      cases bpre with
+      | nil => rfl
+      | cons c bpre => simp at h2; omega
+    subst hb0
+    simp only [List.foldl_nil]
+    have hyy : y'' = s2 := by
+      have h := hb
+      simp at h
+      exact h.1.symm
+    rw [hyy]
+    rcases hae' with rfl | rfl <;> decide
+  cases p with
+  | nil =>
+    simp only [List.foldl_nil] at hfold2eq
+    exact absurd hfold2eq (by decide)
+  | cons c p' =>
+    cases p' with
+    | nil =>
+      have hc : c ≠ s0 := hz c (by simp)
+      cases c with
+      | s0 => exact absurd rfl hc
+      | s1 =>
+        have e : (List.foldl dangerStep 0 [s1]) = 1 := rfl
+        rw [e] at hfold2eq
+        exact absurd hfold2eq (by decide)
+      | s2 =>
+        -- short live input [s2,s1]: output [s1,s1,s2] = [s1] ++ [s1,s2]
+        have hTw : tickWord ([s2] ++ [s1]) = [s1] ++ [s1, s2] := by decide
+        have hmissA : ∀ pre post, ([s1] : List Sym) = pre ++ post →
+            (pre.foldl dangerStep 0) ≠ 3 := by
+          intro pre post hpre h3
+          have hlen : pre.length ≤ 1 := by
+            have h2 := congrArg List.length hpre
+            simp only [List.length_append] at h2
+            have hprelen : ([s1] : List Sym).length = 1 := rfl
+            omega
+          cases pre with
+          | nil => simp at h3
+          | cons c pre =>
+            cases pre with
+            | nil =>
+              have hc1 : [c] = ([s1] : List Sym) := by
+                have e := hpre
+                simp at e
+                rw [e.1]
+              rw [hc1] at h3
+              exact absurd h3 (by decide)
+            | cons c2 pre =>
+              simp only [List.length_cons] at hlen
+              omega
+        have hblock : ∀ bpre y'' x'' t'',
+            ([s1, s2] : List Sym) = bpre ++ y'' :: x'' :: t'' →
+            dangerStep (bpre.foldl dangerStep
+              ((([s1] : List Sym).foldl dangerStep 0))) y'' ≠ 3 := by
+          intro bpre y'' x'' t'' hb
+          have h2 := congrArg List.length hb
+          simp only [List.length_append, List.length_cons] at h2
+          have hb0 : bpre = [] := by
+            cases bpre with
+            | nil => rfl
+            | cons c bpre => simp at h2; omega
+          subst hb0
+          simp only [List.foldl_nil]
+          have hyy : y'' = s1 := by
+            have h := hb
+            simp at h
+            exact h.1.symm
+          rw [hyy]
+          decide
+        exact not_badConfig_of_adjlive_append_block [s1] [s1, s2]
+          (tickWord ([s2] ++ [s1])) hTw hmissA hblock
+    | cons c2 p'' =>
+      obtain ⟨o1, o2, O', hO⟩ : ∃ o1 o2 O',
+          (scanMids 0 (c :: c2 :: p'')).map flipSym = o1 :: o2 :: O' := by
+        have h1 : (scanMids 0 (c :: c2 :: p'')).map flipSym =
+            flipSym (scanMid 0 c) ::
+              flipSym (scanMid (dangerStep 0 c) c2) ::
+              (scanMids (dangerStep (dangerStep 0 c) c2) p'').map flipSym := rfl
+        exact ⟨_, _, _, h1⟩
+      have hTw : tickWord ((c :: c2 :: p'') ++ [s1]) =
+          jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) (c :: c2 :: p'') ++
+            [s2, s2] := by
+        have hd' : dangerStep ((c :: c2 :: p'').foldl dangerStep 0) s1 = 0 := hd
+        have hshape : visitWord ((c :: c2 :: p'') ++ [s1]) =
+            o1 :: o2 :: (O' ++ [s2, s2]) := by
+          have h0 := visitWord_append_single_fold0 (c :: c2 :: p'') s1 hp hd'
+          rw [hfold2eq] at h0
+          have e : flipSym (scanLast 2 s1) = s2 := rfl
+          rw [e] at h0
+          rw [h0, hO]
+          simp [List.append_assoc]
+        have hadj : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0)
+            (c :: c2 :: p'') = s1 :: flipSym o2 :: O' := by
+          rw [jAdjLive_init]
+          have hO2 : (scanMids 0 (c :: c2 :: p'')).map flipSym =
+              flipSym (scanMid 0 c) ::
+                flipSym (scanMid (dangerStep 0 c) c2) ::
+                (scanMids (dangerStep (dangerStep 0 c) c2) p'').map
+                  flipSym := rfl
+          have ho2 : o2 = flipSym (scanMid (dangerStep 0 c) c2) := by
+            have e := congrArg List.tail hO
+            rw [hO2] at e
+            simp at e
+            exact e.1.symm
+          have hoO : O' =
+              (scanMids (dangerStep (dangerStep 0 c) c2) p'').map flipSym := by
+            have e := congrArg List.tail (congrArg List.tail hO)
+            rw [hO2] at e
+            simp at e
+            exact e.symm
+          rw [ho2, hoO]
+        unfold tickWord
+        rw [hshape, hadj]
+        show cStep (o1 :: o2 :: (O' ++ [s2, s2])) = _
+        show s1 :: flipSym o2 :: (O' ++ [s2, s2]) = _
+        simp [List.append_assoc]
+      have hAe : ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0)
+          (c :: c2 :: p'')).foldl dangerStep 0) =
+          (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) (c :: c2 :: p'')).2.2.1 := by
+        rw [jRun_a2]
+      have hblock : ∀ bpre y'' x'' t'',
+          ([s2, s2] : List Sym) = bpre ++ y'' :: x'' :: t'' →
+          dangerStep (bpre.foldl dangerStep
+            ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0)
+              (c :: c2 :: p'')).foldl dangerStep 0)) y'' ≠ 3 := by
+        intro bpre y'' x'' t'' hb
+        rw [hAe]
+        exact hblock_s2s2 _ bpre y'' x'' t'' hb hae
+      exact not_badConfig_of_adjlive_append_block
+        (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) (c :: c2 :: p''))
+        [s2, s2] (tickWord ((c :: c2 :: p'') ++ [s1])) hTw hmissAdj hblock
+
+/-- Fold-1 ending predecessor with adjusted end 0: the output is
+`adjlive ++ [s2,s1,s1,s2,s2]` (for `|p| ≥ 2`); adjusted prefixes miss
+3, and from end state 0 the block folds 2,0,1,1,1, so no death-shaped
+decomposition steps to 3 (the last-cell case exhausts the block).
+The short live inputs `p=[s1],y=s2` and `p=[s2],y=s1` are closed by
+the same generic closer on their concrete outputs. -/
+theorem not_badConfig_tickWord_of_extend_fold1_ae0
+    (p : List Sym) (y : Sym)
+    (hz : ∀ z ∈ p, z ≠ s0) (hy : y ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 1)
+    (hlen1 : 1 ≤ p.length)
+    (hae : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 0) :
+    ¬ BadConfig (tickWord (p ++ [y])) := by
+  have hae0 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≠ 3 := by
+    rw [hae]; decide
+  have hmissAdj : ∀ pre post,
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post →
+      (pre.foldl dangerStep 0) ≠ 3 :=
+    adjMiss_of_a2_ne_three p hae0
+  have hblock5 : ∀ (bpre : List Sym) (y'' x'' : Sym) (t'' : List Sym),
+      ([s2, s1, s1, s2, s2] : List Sym) = bpre ++ y'' :: x'' :: t'' →
+      dangerStep (bpre.foldl dangerStep 0) y'' ≠ 3 := by
+    intro bpre y'' x'' t'' hb
+    have h2 := congrArg List.length hb
+    simp only [List.length_append, List.length_cons] at h2
+    cases bpre with
+    | nil =>
+      have hyy : y'' = s2 := by
+        have h := hb
+        simp at h
+        exact h.1.symm
+      rw [hyy]
+      decide
+    | cons c1 b1 =>
+      cases b1 with
+      | nil =>
+        have hyy : y'' = s1 := by
+          have h := hb
+          simp at h
+          exact h.2.1.symm
+        rw [hyy]
+        have hc1 : c1 = s2 := by
+          have h := hb
+          simp at h
+          exact h.1.symm
+        subst hc1
+        decide
+      | cons c2 b2 =>
+        cases b2 with
+        | nil =>
+          have hyy : y'' = s1 := by
+            have h := hb
+            simp at h
+            exact h.2.2.1.symm
+          rw [hyy]
+          have hc12 : c1 = s2 ∧ c2 = s1 := by
+            have h := hb
+            simp at h
+            exact ⟨h.1.symm, h.2.1.symm⟩
+          obtain ⟨rfl, rfl⟩ := hc12
+          decide
+        | cons c3 b3 =>
+          cases b3 with
+          | nil =>
+            have hyy : y'' = s2 := by
+              have h := hb
+              simp at h
+              exact h.2.2.2.1.symm
+            rw [hyy]
+            have hc123 : c1 = s2 ∧ c2 = s1 ∧ c3 = s1 := by
+              have h := hb
+              simp at h
+              exact ⟨h.1.symm, h.2.1.symm, h.2.2.1.symm⟩
+            obtain ⟨rfl, rfl, rfl⟩ := hc123
+            decide
+          | cons c4 b4 => simp at h2; omega
+  cases p with
+  | nil => simp at hlen1
+  | cons c1 p1 =>
+    cases p1 with
+    | nil =>
+      have hc1 : c1 ≠ s0 := hz c1 (by simp)
+      cases c1 with
+      | s0 => exact absurd rfl hc1
+      | s1 =>
+        cases y with
+        | s0 => exact absurd hd (by decide)
+        | s1 => exact absurd hd (by decide)
+        | s2 =>
+          have hTw : tickWord ([s1] ++ [s2]) = [s1] ++ [s1, s1, s1, s2, s2] := by
+            decide
+          have hmissA : ∀ pre post, ([s1] : List Sym) = pre ++ post →
+              (pre.foldl dangerStep 0) ≠ 3 := by
+            intro pre post hpre h3
+            have hlen : pre.length ≤ 1 := by
+              have h2 := congrArg List.length hpre
+              simp only [List.length_append] at h2
+              have hprelen : ([s1] : List Sym).length = 1 := rfl
+              omega
+            cases pre with
+            | nil => simp at h3
+            | cons c pre =>
+              cases pre with
+              | nil =>
+                have hc1' : [c] = ([s1] : List Sym) := by
+                  have e := hpre
+                  simp at e
+                  rw [e.1]
+                rw [hc1'] at h3
+                exact absurd h3 (by decide)
+              | cons c2 pre =>
+                simp only [List.length_cons] at hlen
+                omega
+          have hAe1 : (([s1] : List Sym).foldl dangerStep 0) = 1 := rfl
+          have hblock : ∀ bpre y'' x'' t'',
+              ([s1, s1, s1, s2, s2] : List Sym) = bpre ++ y'' :: x'' :: t'' →
+              dangerStep (bpre.foldl dangerStep
+                ((([s1] : List Sym).foldl dangerStep 0))) y'' ≠ 3 := by
+            intro bpre y'' x'' t'' hb
+            rw [hAe1]
+            have h2 := congrArg List.length hb
+            simp only [List.length_append, List.length_cons] at h2
+            cases bpre with
+            | nil =>
+              have hyy : y'' = s1 := by
+                have h := hb
+                simp at h
+                exact h.1.symm
+              rw [hyy]
+              decide
+            | cons d1 b1 =>
+              cases b1 with
+              | nil =>
+                have hyy : y'' = s1 := by
+                  have h := hb
+                  simp at h
+                  exact h.2.1.symm
+                rw [hyy]
+                have hd1 : d1 = s1 := by
+                  have h := hb
+                  simp at h
+                  exact h.1.symm
+                subst hd1
+                decide
+              | cons d2 b2 =>
+                cases b2 with
+                | nil =>
+                  have hyy : y'' = s1 := by
+                    have h := hb
+                    simp at h
+                    exact h.2.2.1.symm
+                  rw [hyy]
+                  have hd12 : d1 = s1 ∧ d2 = s1 := by
+                    have h := hb
+                    simp at h
+                    exact ⟨h.1.symm, h.2.1.symm⟩
+                  obtain ⟨rfl, rfl⟩ := hd12
+                  decide
+                | cons d3 b3 =>
+                  cases b3 with
+                  | nil =>
+                    have hyy : y'' = s2 := by
+                      have h := hb
+                      simp at h
+                      exact h.2.2.2.1.symm
+                    rw [hyy]
+                    have hd123 : d1 = s1 ∧ d2 = s1 ∧ d3 = s1 := by
+                      have h := hb
+                      simp at h
+                      exact ⟨h.1.symm, h.2.1.symm, h.2.2.1.symm⟩
+                    obtain ⟨rfl, rfl, rfl⟩ := hd123
+                    decide
+                  | cons d4 b4 => simp at h2; omega
+          exact not_badConfig_of_adjlive_append_block [s1] [s1, s1, s1, s2, s2]
+            (tickWord ([s1] ++ [s2])) hTw hmissA hblock
+      | s2 =>
+        cases y with
+        | s0 => exact absurd hd (by decide)
+        | s1 => exact absurd hd (by decide)
+        | s2 => exact absurd hd (by decide)
+    | cons c2 p2 =>
+      obtain ⟨o1, o2, O', hO⟩ : ∃ o1 o2 O',
+          (scanMids 0 (c1 :: c2 :: p2)).map flipSym = o1 :: o2 :: O' := by
+        have h1 : (scanMids 0 (c1 :: c2 :: p2)).map flipSym =
+            flipSym (scanMid 0 c1) ::
+              flipSym (scanMid (dangerStep 0 c1) c2) ::
+              (scanMids (dangerStep (dangerStep 0 c1) c2) p2).map flipSym := rfl
+        exact ⟨_, _, _, h1⟩
+      have hTw : tickWord ((c1 :: c2 :: p2) ++ [y]) =
+          jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) (c1 :: c2 :: p2) ++
+            [s2, s1, s1, s2, s2] := by
+        have hshape : visitWord ((c1 :: c2 :: p2) ++ [y]) =
+            o1 :: o2 :: (O' ++ [s2, s1, s1, s2, s2]) := by
+          rw [visitWord_append_single_fold1 (c1 :: c2 :: p2) y hp hd, hO]
+          simp [List.append_assoc]
+        have hadj : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0)
+            (c1 :: c2 :: p2) = s1 :: flipSym o2 :: O' := by
+          rw [jAdjLive_init]
+          have hO2 : (scanMids 0 (c1 :: c2 :: p2)).map flipSym =
+              flipSym (scanMid 0 c1) ::
+                flipSym (scanMid (dangerStep 0 c1) c2) ::
+                (scanMids (dangerStep (dangerStep 0 c1) c2) p2).map
+                  flipSym := rfl
+          have ho2 : o2 = flipSym (scanMid (dangerStep 0 c1) c2) := by
+            have e := congrArg List.tail hO
+            rw [hO2] at e
+            simp at e
+            exact e.1.symm
+          have hoO : O' =
+              (scanMids (dangerStep (dangerStep 0 c1) c2) p2).map flipSym := by
+            have e := congrArg List.tail (congrArg List.tail hO)
+            rw [hO2] at e
+            simp at e
+            exact e.symm
+          rw [ho2, hoO]
+        unfold tickWord
+        rw [hshape, hadj]
+        rfl
+      have hAe : ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0)
+          (c1 :: c2 :: p2)).foldl dangerStep 0) =
+          (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) (c1 :: c2 :: p2)).2.2.1 := by
+        rw [jRun_a2]
+      have hblock : ∀ bpre y'' x'' t'',
+          ([s2, s1, s1, s2, s2] : List Sym) = bpre ++ y'' :: x'' :: t'' →
+          dangerStep (bpre.foldl dangerStep
+            ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0)
+              (c1 :: c2 :: p2)).foldl dangerStep 0)) y'' ≠ 3 := by
+        intro bpre y'' x'' t'' hb
+        rw [hAe, hae]
+        exact hblock5 bpre y'' x'' t'' hb
+      exact not_badConfig_of_adjlive_append_block
+        (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) (c1 :: c2 :: p2))
+        [s2, s1, s1, s2, s2] (tickWord ((c1 :: c2 :: p2) ++ [y]))
+        hTw hmissAdj hblock
+
 /-- All prefixes of a word, as a list (for finite checks). -/
 def prefixesOf : List Sym → List (List Sym)
   | [] => [[]]
