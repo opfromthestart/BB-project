@@ -14,7 +14,8 @@ abbrev Machine (n m : Nat) := DLBA n m
 /-- Movement alphabet: left and right only. -/
 abbrev Direction := Dir
 
-/-- Canonical busy beaver value used for exact anchors. -/
+/-- Canonical busy beaver value used for exact anchors. The tape length equals
+  the state count `n` by convention. -/
 noncomputable abbrev BB (n m : Nat) := BB_DLBA n m
 
 end DLBAParityCore

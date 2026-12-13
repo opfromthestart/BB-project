@@ -5,7 +5,8 @@
 
 1. Board: unique DP ids, valid deps, each checked task names a proof + theorem.
 2. Screen proof files for the BB-project forbidden command list.
-3. Rebuild every Lean module from files bundled under lean/ with Lean 4.33.
+3. Rebuild every Lean module from files bundled under lean/ with the
+   workspace Lean+Mathlib toolchain (the repo package pins Lean 4.36.0).
 4. Compile lean/_dlba_parity_axcheck.lean and fail if any theorem has sorryAx.
 """
 import json

@@ -6,7 +6,8 @@ import Mathlib
 - states are `Fin n`; a `δ` entry of `none` halts (no separate halt state);
 - work alphabet is `Fin m` with `0` = blank;
 - the tape has `n` work cells plus two permanent endmarkers, so head
-  positions are `Fin (n + 2)`;
+  positions are `Fin (n + 2)`. The work-tape length equals the state count `n`
+  by convention; this is a deliberate, if unusual, choice for `BB_DLBA n m`;
 - head movement is `{left, right}` only; an off-tape move has no successor;
 - `init` is the blank tape with the head on the first work cell, state `0`;
 - `BB_DLBA n m` is the supremum of least halting times, or `0` when no

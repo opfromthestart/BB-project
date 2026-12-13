@@ -7,8 +7,9 @@ Each statement below is exact. A proof has type `DLBAParity.Solved.<Target>`
 in `lean/DLBAParity/Proofs/<Target>.lean`.
 
 The main target DP-023 is `UniformParityHalting`: ONE fixed-state DLBA with
-free tape length halts iff BB parity is ODD, for every n. DP-024 is the even
-dual. Neither asserts a parity value.
+free tape length eventually halts iff BB parity is ODD, for every n >= 1.
+DP-024 is the even dual. Neither asserts a parity value. `n = 0` is excluded
+because `BB_DLBA 0 2 = 0`.
 
 Targets use `abbrev`; see Statements.lean.
 No `sorry`, `axiom`, `native_decide`, `unsafe` or macros; standard axioms only.
@@ -114,7 +115,7 @@ abbrev Uniform_constant_odd_route : Prop :=
 abbrev Eventually_constant_parity_route : Prop :=
   DLBAParity.EventuallyConstantParity → DLBAParity.SingleMachineParityHalting
 
-/-- DP-023 [MAIN, open]. A single fixed-state DLBA halts iff BB parity is odd. -/
+/-- DP-023 [MAIN, open]. A single fixed-state DLBA eventually halts iff BB parity is odd, for n >= 1. -/
 abbrev UniformParityHalting : Prop := DLBAParity.SingleMachineParityHalting
 
 /-- DP-024 [open]. Even-polarity dual of the main target. -/
@@ -122,6 +123,6 @@ abbrev UniformEvenParityHalting : Prop := DLBAParity.UniformEvenParityHalting
 
 /-- DP-025 [open]. Every eventually constant Boolean function is DLBA-computable. -/
 abbrev Eventually_constant_bool_computable : Prop :=
-  ∀ f : Nat → Bool, (∃ N b, ∀ n ≥ N, f n = b) → DLBAParity.DLBAComputableBool f
+  ∀ f : Nat → Bool, (∃ N b, 1 ≤ N ∧ ∀ n ≥ N, f n = b) → DLBAParity.DLBAComputableBool f
 
 end DLBAParity.Targets

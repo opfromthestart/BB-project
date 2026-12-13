@@ -2,28 +2,34 @@
 
 A BB-project-style board for one question: **can ONE DLBA, with a
 fixed number of states but arbitrary starting tape length, decide the parity of
-`BB_DLBA(n,2)` by halting?** This is NOT a claim that the parity is constant and
-NOT a claim about which particular value it takes.
+`BB_DLBA(n,2)` by eventually halting?** This is NOT a claim that the parity is
+constant and NOT a claim about which particular value it takes.
 
-The board and its Lean targets live alongside the Wily Coyote project; no
-hash-guarded files are modified.
+In `BB_DLBA n m` the tape length equals the state count; that is a deliberate
+convention of this model. The DLBA project adds a Mathlib dependency to the
+Lean package (with maintainer approval) and updates the guard entry; the Wily
+Coyote machine, statement and target files are untouched.
 
 ## Main targets (DP-023 and DP-024)
 
 State count `q` is fixed for the whole machine; tape length `k` is a separate
-parameter and grows with the input. For each `n`, write `n` in unary on `n+2`
+parameter and grows with the input. For each `n ≥ 1`, write `n` in unary on `n+2`
 work cells, head on the first work cell, state 0. Ask for ONE DLBA `M` with
-`q` states such that, for every `n`:
+`q` states such that, for every `n ≥ 1`:
 
 ```
-VarLen.halts M (VarLen.input q n hq) ↔ BB_DLBA(n,2) % 2 = 1
+VarLen.HaltsFromInput hq M n ↔ BB_DLBA(n,2) % 2 = 1
 ```
 
-The Lean target is `DLBAParity.Targets.UniformParityHalting` (DP-023). DP-024 is
+`HaltsFromInput` means **eventual** halting: some time `t` reaches a stuck
+configuration. `VarLen.halts` by itself only means stuck at the current step.
+The Lean target is `DLBAParity.Targets.UniformParityHalting` (DP-023); DP-024 is
 the even-polarity dual. Neither asserts a parity value:
 
-- Both hold for **every** `n`, so they work whether or not the parity is
+- Both hold for **every `n ≥ 1`**, so they work whether or not the parity is
   constant.
+- `n = 0` is excluded: `BB_DLBA 0 2 = 0`, so its parity is 0. This keeps
+  DP-021 from being vacuous.
 - There is no per-`n` family, no code function and no decoder: a single finite
   machine must handle every tape length.
 - DP-020 asks that DLBA computability be closed under negation, which would make
@@ -32,8 +38,8 @@ the even-polarity dual. Neither asserts a parity value:
   constancy suffices. Both are routes, not parity assertions.
 
 The Boolean computability notion is `DLBAParity.DLBAComputableBool f`: one
-fixed-state variable-tape DLBA halts on unary input `n` exactly when `f n = true`.
-DP-010 proves this for both constant functions.
+fixed-state variable-tape DLBA eventually halts on unary input `n` exactly when
+`f n = true`, for every `n ≥ 1`. DP-010 proves this for both constant functions.
 
 The variable-tape semantics live in `lean/DLBAParity/VarLen.lean`: `VarConfig q k m`
 has `k` work cells independent of `q`, `VarDLBA q m` is the fixed-state machine,
@@ -52,7 +58,7 @@ and `step`/`halts` mirror the bundled `DLBA` core with `k` in place of the state
 | DP-007 | `Input_tape_unary` | 1 | checked | unary input tape shape |
 | DP-008 | `Endmarker_write_preserved` | 1 | checked | endmarker write invariant |
 | DP-009 | `Work_write_updates_tape` | 1 | checked | work-cell write invariant |
-| DP-010 | `Const_bool_computable` | 1 | checked | constant Boolean functions computable |
+| DP-010 | `Const_bool_computable` | 1 | checked | constant functions computable via eventual halting |
 | DP-011 | `BB_1_2_exact` | 1 | open | unconditional exact 3 (external trust) |
 | DP-012 | `BB_2_2_exact` | 1 | open | unconditional exact 19 (external trust) |
 | DP-013 | `BB_3_2_exact` | 1 | open | unconditional exact **81** (external trust) |
@@ -61,13 +67,13 @@ and `step`/`halts` mirror the bundled `DLBA` core with `k` in place of the state
 | DP-016 | `BB_6_2_odd` | 2 | open | pin `(6,2)`: lower bound 2045 |
 | DP-017 | `BB_7_2_odd` | 2 | open | pin `(7,2)`: lower bound 5115 |
 | DP-018 | `BB_8_2_odd` | 2 | open | pin `(8,2)`: lower bound 13841 |
-| DP-019 | `Eventually_constant_parity` | 3 | open | eventual constancy, either polarity |
-| DP-020 | `Bool_not_computable` | 3 | open | closure under Boolean negation |
-| DP-021 | `Uniform_constant_odd_route` | 4 | checked | implication only, not an assertion |
-| DP-022 | `Eventually_constant_parity_route` | 4 | open | eventual constancy suffices |
-| DP-023 | `UniformParityHalting` | 4 | open | **main, odd polarity** |
-| DP-024 | `UniformEvenParityHalting` | 4 | open | even-polarity dual |
-| DP-025 | `Eventually_constant_bool_computable` | 4 | open | eventual constancy ⇒ computable |
+| DP-019 | `Eventually_constant_parity` | 3 | open | eventual constancy from N ≥ 1 |
+| DP-020 | `Bool_not_computable` | 3 | open | negation closure for eventual halting |
+| DP-021 | `Uniform_constant_odd_route` | 4 | checked | implication for n ≥ 1 only, not an assertion |
+| DP-022 | `Eventually_constant_parity_route` | 4 | open | eventual constancy suffices for n ≥ 1 |
+| DP-023 | `UniformParityHalting` | 4 | open | **main, odd polarity, n ≥ 1** |
+| DP-024 | `UniformEvenParityHalting` | 4 | open | even dual, n ≥ 1 |
+| DP-025 | `Eventually_constant_bool_computable` | 4 | open | eventual constancy from N ≥ 1 ⇒ computable |
 
 Full bodies, deps and checker text are in `data/tasks.json` under project
 `dlba-parity`. DP-001…DP-010 and DP-021 are proved facts about the variable-tape
@@ -110,18 +116,22 @@ proofs live in `lean/DLBAParity/Proofs/`, with names
 
 The core model module (`DLBA`) and the project facade
 (`DLBAParityCore`) are included under `lean/`; every Lean file the project uses
-is inside this repository. Run:
+is inside this repository. `lean/lakefile.toml` pins Lean 4.36.0 and requires
+Mathlib at revision `fc4f59e577feb1a4956671bc04ac18aaaf8cd842` (tag `v4.36.0`),
+and defines a second `DLBA` library alongside `WilyCoyote`. The local checker
+uses the workspace Lean+Mathlib toolchain for speed:
 
 ```sh
 python3 tools/check_dlba_parity.py
 ```
 
 This checks the board, screens the proof files, rebuilds every new Lean module
-in dependency order and prints `#print axioms` for the proved targets. It is a
-local checker for this project; it does not alter the Wily Coyote CI path.
+in dependency order and prints `#print axioms` for the proved targets. The
+repository's `tools/next.py check` builds both libraries with the pinned toolchain.
 
 ## Lean encoding notes
 
 Targets use `abbrev`. With a `def`, checking a theorem against a BB target makes
 the kernel unfold the noncomputable `BB_DLBA` term (deep recursion / 4 GB RSS cap
-in Lean 4.33.1). Exact-anchor targets state `BB_DLBA 2 2 = 19` directly.
+under the capped local checker). Exact-anchor targets state `BB_DLBA 2 2 = 19`
+directly. `BB_DLBA 0 2 = 0`, so the parity questions start at `n = 1`.

@@ -116,5 +116,16 @@ def input (q n : Nat) (hq : 0 < q) : VarConfig q (n + 2) 2 where
   state := ⟨0, hq⟩
   head := ⟨1, by omega⟩
   tape := fun i => if (i : Nat) < n then ⟨1, by omega⟩ else ⟨0, by omega⟩
+/-- Eventual halting from unary input: some runtime reaches a stuck
+configuration. This is the halting notion used by the computability and parity
+targets; `halts` itself only means "stuck right now". -/
+def HaltsFromInput {q : Nat} (hq : 0 < q) (M : VarDLBA q 2) (n : Nat) : Prop :=
+  ∃ t c', Runtime M (input q n hq) t c'
+
+/-- Immediate stuckness at the input gives eventual halting at time 0. -/
+theorem HaltsFromInput.zero {q : Nat} (hq : 0 < q) (M : VarDLBA q 2) (n : Nat)
+    (h : halts M (input q n hq)) : HaltsFromInput hq M n :=
+  ⟨0, input q n hq, Run.zero _, h⟩
+
 
 end DLBAParity.VarLen

@@ -1,6 +1,15 @@
 name = "WilyCoyote"
-defaultTargets = ["WilyCoyote"]
+defaultTargets = ["WilyCoyote", "DLBA"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
 
 [[lean_lib]]
 name = "WilyCoyote"
 globs = ["WilyCoyote", "WilyCoyote.+"]
+
+[[lean_lib]]
+name = "DLBA"
+globs = ["DLBA", "DLBAParityCore", "DLBAParity.+"]
