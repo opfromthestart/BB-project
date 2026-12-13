@@ -3778,6 +3778,331 @@ theorem not_badConfig_tickWord_of_dieAtEnd_ae02
         [s1, s2, s2] (tickWord ((c1 :: c2 :: p2) ++ [s2]))
         hTw hmissAdj hblock
 
+/-- Hit stability: a hit state stays hit under any run. -/
+theorem jRun_hit_of_hit (s : JState) (w : List Sym)
+    (h : s.2.2.2.2.2.2.1 = true) :
+    (jRun s w).2.2.2.2.2.2.1 = true := by
+  induction w generalizing s with
+  | nil =>
+    show s.2.2.2.2.2.2.1 = true
+    exact h
+  | cons y t ih =>
+    rw [jRun_cons]
+    apply ih
+    have h1 : (jStep s y).2.2.2.2.2.2.1 =
+        (s.2.2.2.2.2.2.1 || ((jStep s y).2.2.2.2.1 == 3)) := rfl
+    rw [h1, h]
+    simp
+
+/-- Joint-cycle invariant along the index-1 adjusted-miss cycle.
+From an abstract phase `(a, a2, e) ∈ {(1,2,1), (2,0,1), (0,2,2)}`
+at phase 2 with no hit, the level-2 hit is forced once the
+remaining word exceeds the phase bound (2, 1, 0 respectively):
+the cells are forced by aliveness and the adjusted miss, and
+the step out of phase `(0,2,2)` hits level 2. -/
+theorem fp1_cycle_aux (w : List Sym) (a a2 e : Nat)
+    (hstate : (a = 1 ∧ a2 = 2 ∧ e = 1) ∨
+      (a = 2 ∧ a2 = 0 ∧ e = 1) ∨
+      (a = 0 ∧ a2 = 2 ∧ e = 2)) :
+    (∀ z ∈ w, z ≠ s0) → AliveFrom a w →
+    (∀ pre post, (scanMids a w).map flipSym = pre ++ post →
+      (pre.foldl dangerStep a2) ≠ 3) →
+    ∀ (st : JState), st.1 = a → st.2.2.1 = a2 → st.2.2.2.2.1 = e →
+      st.2.2.2.2.2.1 = 2 → st.2.2.2.2.2.2.1 = false →
+      (jRun st w).2.2.2.2.2.2.1 = true ∨
+        ((a = 1 ∧ a2 = 2 ∧ e = 1 ∧ w.length ≤ 2) ∨
+          (a = 2 ∧ a2 = 0 ∧ e = 1 ∧ w.length ≤ 1) ∨
+          (a = 0 ∧ a2 = 2 ∧ e = 2 ∧ w.length ≤ 0)) := by
+  induction w generalizing a a2 e with
+  | nil =>
+    intro _ _ _ st _ _ _ _ _
+    refine Or.inr ?_
+    rcases hstate with h | h | h
+    · exact Or.inl ⟨h.1, h.2.1, h.2.2, by simp⟩
+    · exact Or.inr (Or.inl ⟨h.1, h.2.1, h.2.2, by simp⟩)
+    · exact Or.inr (Or.inr ⟨h.1, h.2.1, h.2.2, by simp⟩)
+  | cons y w ih =>
+    intro hz halive hmiss st ha ha2 he hph hhit
+    have hy0 : y ≠ s0 := hz y (by simp)
+    have hz' : ∀ z ∈ w, z ≠ s0 := fun z hzmem => hz z (by simp [hzmem])
+    obtain ⟨hstep, halive'⟩ := aliveFrom_cons_inv a y w halive
+    have hscan : (scanMids a (y :: w)).map flipSym =
+        flipSym (scanMid a y) ::
+          (scanMids (dangerStep a y) w).map flipSym := rfl
+    have hhead : dangerStep a2 (flipSym (scanMid a y)) ≠ 3 := by
+      have h1 := hmiss [flipSym (scanMid a y)]
+        ((scanMids (dangerStep a y) w).map flipSym) (by rw [hscan]; simp)
+      simpa using h1
+    have hmiss' : ∀ pre post,
+        (scanMids (dangerStep a y) w).map flipSym = pre ++ post →
+        (pre.foldl dangerStep
+          (dangerStep a2 (flipSym (scanMid a y)))) ≠ 3 := by
+      intro pre post hpre
+      apply hmiss (flipSym (scanMid a y) :: pre) post
+      rw [hscan, hpre]
+      simp
+    have hph' : (jStep st y).2.2.2.2.2.1 = 2 := by
+      have e1 : (jStep st y).2.2.2.2.2.1 =
+          if st.2.2.2.2.2.1 < 2 then st.2.2.2.2.2.1 + 1 else 2 := rfl
+      rw [e1, hph]
+      simp
+    have hsteps :
+        ((jStep st y).1 = 2 ∧ (jStep st y).2.2.1 = 0 ∧
+          (jStep st y).2.2.2.2.1 = 1 ∧ (jStep st y).2.2.2.2.2.2.1 = false ∧
+          y = s1 ∧ a = 1) ∨
+        ((jStep st y).1 = 0 ∧ (jStep st y).2.2.1 = 2 ∧
+          (jStep st y).2.2.2.2.1 = 2 ∧ (jStep st y).2.2.2.2.2.2.1 = false ∧
+          y = s1 ∧ a = 2) ∨
+        ((jStep st y).2.2.2.2.2.2.1 = true ∧ y = s2 ∧ a = 0) := by
+      rcases hstate with h | h | h
+      · obtain ⟨rfl, rfl, rfl⟩ := h
+        cases y with
+        | s0 => exact absurd rfl hy0
+        | s1 =>
+          refine Or.inl ⟨?_, ?_, ?_, ?_, rfl, rfl⟩
+          · rw [jStep_fst, ha]
+            rfl
+          · rw [jStep_a2, ha, ha2, hph]
+            rfl
+          · rw [jStep_e, ha, ha2, he, hph]
+            rfl
+          · have he1 : (jStep st s1).2.2.2.2.1 = 1 := by
+              rw [jStep_e, ha, ha2, he, hph]
+              rfl
+            have h1 : (jStep st s1).2.2.2.2.2.2.1 =
+                (st.2.2.2.2.2.2.1 || ((jStep st s1).2.2.2.2.1 == 3)) := rfl
+            rw [h1, hhit, he1]
+            simp
+        | s2 =>
+          exfalso
+          have h1 : dangerStep 2 (flipSym (scanMid 1 s2)) = 3 := rfl
+          exact hhead h1
+      · obtain ⟨rfl, rfl, rfl⟩ := h
+        cases y with
+        | s0 => exact absurd rfl hy0
+        | s1 =>
+          refine Or.inr (Or.inl ⟨?_, ?_, ?_, ?_, rfl, rfl⟩)
+          · rw [jStep_fst, ha]
+            rfl
+          · rw [jStep_a2, ha, ha2, hph]
+            rfl
+          · rw [jStep_e, ha, ha2, he, hph]
+            rfl
+          · have he1 : (jStep st s1).2.2.2.2.1 = 2 := by
+              rw [jStep_e, ha, ha2, he, hph]
+              rfl
+            have h1 : (jStep st s1).2.2.2.2.2.2.1 =
+                (st.2.2.2.2.2.2.1 || ((jStep st s1).2.2.2.2.1 == 3)) := rfl
+            rw [h1, hhit, he1]
+            simp
+        | s2 =>
+          exfalso
+          have h3 : dangerStep 2 s2 = 3 := rfl
+          exact absurd hstep (by decide)
+      · obtain ⟨rfl, rfl, rfl⟩ := h
+        cases y with
+        | s0 => exact absurd rfl hy0
+        | s1 =>
+          exfalso
+          have h1 : dangerStep 2 (flipSym (scanMid 0 s1)) = 3 := rfl
+          exact hhead h1
+        | s2 =>
+          refine Or.inr (Or.inr ⟨?_, rfl, rfl⟩)
+          have he3 : (jStep st s2).2.2.2.2.1 = 3 := by
+            rw [jStep_e, ha, ha2, he, hph]
+            rfl
+          have h1 : (jStep st s2).2.2.2.2.2.2.1 =
+              (st.2.2.2.2.2.2.1 || ((jStep st s2).2.2.2.2.1 == 3)) := rfl
+          rw [h1, hhit, he3]
+          simp
+    rw [jRun_cons]
+    rcases hsteps with hs | hs | hs
+    · obtain ⟨ha1', ha2'', he', hhit', rfl, haa⟩ := hs
+      have ha1v : a = 1 := haa
+      have ha2v : a2 = 2 := by
+        rcases hstate with h | h | h
+        · exact h.2.1
+        · rw [h.1] at ha1v
+          omega
+        · rw [h.1] at ha1v
+          omega
+      have hcomp1 : (jStep st s1).1 = dangerStep 1 s1 := by
+        rw [jStep_fst, ha, ha1v]
+      have hcomp2 : (jStep st s1).2.2.1 =
+          dangerStep 2 (flipSym (scanMid 1 s1)) := by
+        rw [jStep_a2, ha, ha2, hph, ha1v, ha2v]
+        rfl
+      have hih := ih 2 0 1 (Or.inr (Or.inl ⟨rfl, rfl, rfl⟩))
+        hz' (by
+          have e2 : dangerStep 1 s1 = 2 := rfl
+          have e3 : dangerStep a s1 = 2 := by rw [ha1v]; exact e2
+          rw [e3] at halive'
+          exact halive') (by
+          have e3 : dangerStep a2 (flipSym (scanMid a s1)) = 0 := by
+            rw [ha1v, ha2v]
+            rfl
+          have e4 : dangerStep a s1 = 2 := by
+            rw [ha1v]
+            rfl
+          rw [e3, e4] at hmiss'
+          exact hmiss')
+        (jStep st s1) ha1' ha2'' he' hph' hhit'
+      rcases hih with hhit2 | hbound
+      · exact Or.inl hhit2
+      · refine Or.inr (Or.inl ⟨ha1v, ha2v, by
+          rcases hstate with h | h | h
+          · exact h.2.2
+          · rw [h.1] at ha1v
+            omega
+          · rw [h.1] at ha1v
+            omega, ?_⟩)
+        have hlenw : w.length ≤ 2 := by
+          rcases hbound with hb | hb | hb
+          · omega
+          · omega
+          · omega
+        have hcelen : (s1 :: w).length = w.length + 1 := rfl
+        omega
+    · obtain ⟨ha1', ha2'', he', hhit', rfl, haa⟩ := hs
+      have ha1v : a = 2 := haa
+      have ha2v : a2 = 0 := by
+        rcases hstate with h | h | h
+        · rw [h.1] at ha1v
+          omega
+        · exact h.2.1
+        · rw [h.1] at ha1v
+          omega
+      have hcomp1 : (jStep st s1).1 = dangerStep 2 s1 := by
+        rw [jStep_fst, ha, ha1v]
+      have hcomp2 : (jStep st s1).2.2.1 =
+          dangerStep 0 (flipSym (scanMid 2 s1)) := by
+        rw [jStep_a2, ha, ha2, hph, ha1v, ha2v]
+        rfl
+      have hih := ih 0 2 2 (Or.inr (Or.inr ⟨rfl, rfl, rfl⟩))
+        hz' (by
+          have e4 : dangerStep a s1 = 0 := by
+            rw [ha1v]
+            rfl
+          rw [e4] at halive'
+          exact halive') (by
+          have e3 : dangerStep a2 (flipSym (scanMid a s1)) = 2 := by
+            rw [ha1v, ha2v]
+            rfl
+          have e4 : dangerStep a s1 = 0 := by
+            rw [ha1v]
+            rfl
+          rw [e3, e4] at hmiss'
+          exact hmiss')
+        (jStep st s1) ha1' ha2'' he' hph' hhit'
+      rcases hih with hhit2 | hbound
+      · exact Or.inl hhit2
+      · refine Or.inr (Or.inr (Or.inl ⟨ha1v, ha2v, by
+          rcases hstate with h | h | h
+          · rw [h.1] at ha1v
+            omega
+          · exact h.2.2
+          · rw [h.1] at ha1v
+            omega, ?_⟩))
+        have hlenw : w.length ≤ 1 := by
+          rcases hbound with hb | hb | hb
+          · simp only [List.length_cons] at hb
+            omega
+          · omega
+          · omega
+        simp only [List.length_cons]
+        omega
+    · obtain ⟨hhit', rfl, -⟩ := hs
+      exact Or.inl (jRun_hit_of_hit (jStep st s2) w hhit')
+
+/-- Index-1 miss prefixes of length ≥ 5 have a level-2 hit. -/
+theorem jHit_of_fp1miss_len_ge_five (w : List Sym)
+    (hz : ∀ z ∈ w, z ≠ s0) (halive : AliveFrom 1 w)
+    (hmiss : ∀ pre post, (scanMids 1 w).map flipSym = pre ++ post →
+      (pre.foldl dangerStep 2) ≠ 3) (hlen : 3 ≤ w.length) :
+    (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) (s1 :: s2 :: w)).2.2.2.2.2.2.1 =
+      true := by
+  have hinit : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) [s1, s2] =
+      (1, 3, 2, 0, 1, 2, false, 2, 2) := rfl
+  have happ : (s1 :: s2 :: w) = [s1, s2] ++ w := rfl
+  have happ2 : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) ([s1, s2] ++ w) =
+      jRun (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) [s1, s2]) w := by
+    show ([s1, s2] ++ w).foldl jStep (0, 0, 0, 0, 0, 0, false, 0, 0) = _
+    rw [List.foldl_append]
+    rfl
+  rw [happ, happ2, hinit]
+  have h := fp1_cycle_aux w 1 2 1 (Or.inl ⟨rfl, rfl, rfl⟩) hz halive hmiss
+    (1, 3, 2, 0, 1, 2, false, 2, 2) rfl rfl rfl rfl rfl
+  rcases h with hhit | hbound
+  · exact hhit
+  · rcases hbound with hb | hb | hb
+    · omega
+    · omega
+    · omega
+
+/-- Classification: an index-1 miss death prefix with no level-2
+hit is exactly `[s1, s2, s1]`. -/
+theorem fp1_nohit_eq (w : List Sym)
+    (hz : ∀ z ∈ w, z ≠ s0) (halive : AliveFrom 1 w)
+    (hmiss : ∀ pre post, (scanMids 1 w).map flipSym = pre ++ post →
+      (pre.foldl dangerStep 2) ≠ 3)
+    (hdeath : dangerStep ((s1 :: s2 :: w).foldl dangerStep 0) s2 = 3)
+    (hhit : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) (s1 :: s2 :: w)).2.2.2.2.2.2.1 =
+      false) :
+    w = [s1] := by
+  have hfoldw : w.foldl dangerStep 1 = 2 := by
+    have hy := hdeath
+    have hle : (s1 :: s2 :: w).foldl dangerStep 0 ≤ 2 :=
+      fold_le_two_of_alive _ 0 (by decide) (aliveFrom_extend2 s1 s2 w 0
+        (by decide) (by decide) halive)
+    have h2 : (s1 :: s2 :: w).foldl dangerStep 0 = w.foldl dangerStep 1 := rfl
+    rw [h2] at hle hy
+    have hdisj : w.foldl dangerStep 1 = 0 ∨ w.foldl dangerStep 1 = 1 ∨
+        w.foldl dangerStep 1 = 2 := by omega
+    rcases hdisj with h | h | h
+    · rw [h] at hy
+      exact absurd hy (by decide)
+    · rw [h] at hy
+      exact absurd hy (by decide)
+    · exact h
+  have hne : w ≠ [] := by
+    intro hw
+    subst hw
+    simp at hfoldw
+  obtain ⟨hcyc, -⟩ := adj_cycle_from_one_two w hz halive hmiss hne
+  rw [hfoldw] at hcyc
+  have hpar : (w.length + 0) % 2 = 1 := by
+    by_cases hp : (w.length + 0) % 2 = 1
+    · exact hp
+    · rw [if_neg hp] at hcyc
+      exact absurd hcyc (by decide)
+  have hlen3 : 3 ≤ w.length ∨ w.length = 1 := by
+    have h1 : w.length % 2 = 1 := by
+      have := hpar
+      simp at this
+      exact this
+    omega
+  rcases hlen3 with hge3 | h1
+  · have hhittrue := jHit_of_fp1miss_len_ge_five w hz halive hmiss hge3
+    rw [hhit] at hhittrue
+    simp at hhittrue
+  · cases w with
+    | nil => simp at h1
+    | cons c1 w1 =>
+      cases w1 with
+      | nil =>
+        have hc1 : c1 ≠ s0 := hz c1 (by simp)
+        cases c1 with
+        | s0 => exact absurd rfl hc1
+        | s1 => rfl
+        | s2 =>
+          have e : ([s2] : List Sym).foldl dangerStep 1 = 1 := rfl
+          rw [e] at hfoldw
+          exact absurd hfoldw (by decide)
+      | cons c2 w2 =>
+        simp only [List.length_cons] at h1
+        omega
+
+
 /-- All prefixes of a word, as a list (for finite checks). -/
 def prefixesOf : List Sym → List (List Sym)
   | [] => [[]]
