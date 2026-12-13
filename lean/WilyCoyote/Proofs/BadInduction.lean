@@ -4335,4 +4335,66 @@ theorem counterSafe_of_gaps_and_inv3
   counterSafe_of_notBad (notBad_all_of_gaps_and_inv3 hInv3 hAe3 hOneOne hFp11)
 
 
+/-- Fp1nohit residue at an iterate ending in `[s1,s1]`,
+with the tail ending in a covered killing suffix `L`:
+the collapsed condition is supplied for the concrete
+suffix forms. -/
+theorem notBad_tickWord_of_deadcopy_fp1_nohit_11_iter (n : Nat)
+    (x : Sym) (t L t0 : List Sym)
+    (hw : tickIter n = [s1, s2, s1] ++ s2 :: x :: t)
+    (htform : t = t0 ++ L)
+    (hcond : ∀ bs x'' t'',
+      (([s1, flipSym x] ++ (t0 ++ L))) = bs ++ s2 :: x'' :: t'' →
+      (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+      (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+      (∃ u s, Kills s ∧ t'' = u ++ s)) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hz : ∀ z ∈ tickIter n, z ≠ s0 := tickIter_zeroFree n
+  have hx : x ≠ s0 := by
+    apply hz
+    rw [hw]
+    exact List.mem_append_right _ (by simp)
+  have hzt : ∀ z ∈ t, z ≠ s0 := by
+    intro z hzm
+    apply hz
+    rw [hw]
+    exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hzm))
+  rw [hw, htform]
+  exact not_badConfig_tickWord_fp1_nohit_collapsed x (t0 ++ L) hx
+    (by rw [← htform]; exact hzt) hcond
+
+/-- Fp1nohit `[s1,s1]`-tail discharge for `[s2,s2,s1,s1,s1]`
+endings. -/
+theorem notBad_tickWord_of_deadcopy_fp1_nohit_ends22111_iter (n : Nat)
+    (x : Sym) (t0 t : List Sym)
+    (hw : tickIter n = [s1, s2, s1] ++ s2 :: x :: t)
+    (htform : t = t0 ++ [s2, s2, s1, s1, s1]) :
+    ¬ BadConfig (tickWord (tickIter n)) :=
+  notBad_tickWord_of_deadcopy_fp1_nohit_11_iter n x t
+    [s2, s2, s1, s1, s1] t0 hw htform
+    (collapsed_ok_of_tail_ends_22111 x t0)
+
+/-- Fp1nohit `[s1,s1]`-tail discharge for `[s2,s1,s1]`
+endings. -/
+theorem notBad_tickWord_of_deadcopy_fp1_nohit_ends211_iter (n : Nat)
+    (x : Sym) (t0 t : List Sym)
+    (hw : tickIter n = [s1, s2, s1] ++ s2 :: x :: t)
+    (htform : t = t0 ++ [s2, s1, s1]) :
+    ¬ BadConfig (tickWord (tickIter n)) :=
+  notBad_tickWord_of_deadcopy_fp1_nohit_11_iter n x t
+    [s2, s1, s1] t0 hw htform
+    (collapsed_ok_of_tail_ends_two_one_one x t0)
+
+/-- Fp1nohit `[s1,s1]`-tail discharge for
+`[s2,s2,s1,s2,s1,s1,s1]` endings. -/
+theorem notBad_tickWord_of_deadcopy_fp1_nohit_ends2212111_iter (n : Nat)
+    (x : Sym) (t0 t : List Sym)
+    (hw : tickIter n = [s1, s2, s1] ++ s2 :: x :: t)
+    (htform : t = t0 ++ [s2, s2, s1, s2, s1, s1, s1]) :
+    ¬ BadConfig (tickWord (tickIter n)) :=
+  notBad_tickWord_of_deadcopy_fp1_nohit_11_iter n x t
+    [s2, s2, s1, s2, s1, s1, s1] t0 hw htform
+    (collapsed_ok_of_tail_ends_2212111 x t0)
+
+
 end WilyCoyote.Solved
