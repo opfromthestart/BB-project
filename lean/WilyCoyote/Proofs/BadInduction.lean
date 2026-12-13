@@ -6656,4 +6656,43 @@ theorem one_one_x2_entry_class (t' : List Sym)
     exact hregform
 
 
+/-- Word-level closer for the `x = s2` `[s1, s1]`
+death: non-badness of `[s1, s2, s1, s1, s2] ++ t'`
+from the entry classification plus tail-fold facts
+at every no-hit split. -/
+theorem notBadConfig_one_one_x2_tw (t' : List Sym)
+    (hz : ∀ z ∈ t', z ≠ s0)
+    (hfold1 : ∀ (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+        (o1' o2' : Sym) (O'' : List Sym),
+      x' = s1 →
+      [s1, s2, s1, s1, s2] ++ t' = p' ++ y' :: x' :: t'' →
+      AliveFrom 0 p' →
+      dangerStep (p'.foldl dangerStep 0) y' = 3 →
+      (scanMids 0 p').map flipSym = o1' :: o2' :: O'' →
+      (∀ pre post, O'' = pre ++ post →
+        (pre.foldl dangerStep (dangerStep 1 (flipSym o2'))) ≠ 3) →
+      t''.foldl dangerStep 1 ≠ 2)
+    (hfold2 : ∀ (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+        (o1' o2' : Sym) (O'' : List Sym),
+      x' = s2 →
+      [s1, s2, s1, s1, s2] ++ t' = p' ++ y' :: x' :: t'' →
+      AliveFrom 0 p' →
+      dangerStep (p'.foldl dangerStep 0) y' = 3 →
+      (scanMids 0 p').map flipSym = o1' :: o2' :: O'' →
+      (∀ pre post, O'' = pre ++ post →
+        (pre.foldl dangerStep (dangerStep 1 (flipSym o2'))) ≠ 3) →
+      t''.foldl dangerStep 2 ≠ 2) :
+    ¬ BadConfig ([s1, s2, s1, s1, s2] ++ t') := by
+  rintro ⟨p', y', x', t'', o1', o2', O'', hw, halive, hd, houts, hnohit,
+    hreg, -⟩
+  rcases one_one_x2_entry_class t' hz p' y' x' t'' o1' o2' O'' hw halive hd
+      houts hnohit with ⟨hx1, hreg1⟩ | ⟨hx2, hreg2⟩
+  · rw [hreg1] at hreg
+    exact absurd hreg
+      (hfold1 p' y' x' t'' o1' o2' O'' hx1 hw halive hd houts hnohit)
+  · rw [hreg2] at hreg
+    exact absurd hreg
+      (hfold2 p' y' x' t'' o1' o2' O'' hx2 hw halive hd houts hnohit)
+
+
 end WilyCoyote.Solved
