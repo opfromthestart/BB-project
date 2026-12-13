@@ -5192,6 +5192,83 @@ theorem inv3_tickWord_of_deadcopy_tail2 (p : List Sym) (x c1 c2 : Sym)
     rw [e] at hfoldae
     omega
 
+/-- Lengths of iterates are non-decreasing along any
+safe prefix: `|tickIter (k+1)| ≥ |tickIter k|`. -/
+theorem tickIter_length_mono_step (k : Nat)
+    (hsafe : ∀ j, j ≤ k → ¬ Dangerous (tickIter j)) :
+    (tickIter k).length ≤ (tickIter (k + 1)).length := by
+  have hge3 : 3 ≤ (tickIter k).length := tickIter_length_ge_three k hsafe
+  have hnd := hsafe k (Nat.le_refl k)
+  have hne : tickIter k ≠ [] := by
+    intro hnil
+    rw [hnil] at hge3
+    simp at hge3
+  have h2 : tickIter (k + 1) = tickWord (tickIter k) := rfl
+  rw [h2]
+  cases tickWord_length_cases (tickIter k) hne hnd with
+  | inl h => omega
+  | inr h =>
+    cases h with
+    | inl h => omega
+    | inr h =>
+      cases h with
+      | inl h => omega
+      | inr h => omega
+
+/-- Length lower bound at iterate `n ≥ 1` along safe
+history: `7 ≤ |tickIter n|`. -/
+theorem tickIter_length_ge_seven (n : Nat) (hn : 1 ≤ n)
+    (hsafe : ∀ k, k ≤ n → ¬ Dangerous (tickIter k)) :
+    7 ≤ (tickIter n).length := by
+  have hmono : ∀ k, k ≤ n → (tickIter 1).length ≤ (tickIter k).length ∨ k = 0 := by
+    intro k hk
+    induction k with
+    | zero => exact Or.inr rfl
+    | succ m ih =>
+      cases ih (Nat.le_trans (Nat.le_succ m) hk) with
+      | inl hle =>
+        refine Or.inl (Nat.le_trans hle ?_)
+        have := tickIter_length_mono_step m
+          (fun j hj => hsafe j (Nat.le_trans hj
+            (Nat.le_trans (Nat.le_succ m) hk)))
+        exact this
+      | inr hm0 =>
+        subst hm0
+        exact Or.inl (Nat.le_refl _)
+  have hk1 : (tickIter 1).length ≤ (tickIter n).length := by
+    cases hmono n (Nat.le_refl n) with
+    | inl h => exact h
+    | inr h => omega
+  have h1 : (tickIter 1).length = 7 := rfl
+  omega
+
+/-- The `ae1 x = s1` two-element tail never occurs at
+an iterate: after step `1` the word has length at
+least `7`, exceeding `|p| + 2 + |t| = 6`. Bounded
+form from safety history alone. -/
+theorem hae1x1_of_safe (n : Nat)
+    (hsafe : ∀ k, k ≤ n → ¬ Dangerous (tickIter k))
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t) (ht2 : t.length = 2) :
+    ¬ (p = [s1, s1] ∧ x = s1) := by
+  rintro ⟨hp11, -⟩
+  have hwlen : (tickIter n).length = p.length + 2 + t.length := by
+    rw [hw]
+    simp [List.length_append]
+    omega
+  cases n with
+  | zero =>
+    have h0 : (tickIter 0).length = 3 := rfl
+    rw [hp11] at hwlen
+    simp at hwlen
+    omega
+  | succ m =>
+    have hge7 : 7 ≤ (tickIter (m + 1)).length :=
+      tickIter_length_ge_seven (m + 1) (Nat.succ_le_succ (Nat.zero_le m)) hsafe
+    rw [hp11] at hwlen
+    simp at hwlen
+    omega
+
 /-- One-step `Inv3` preservation at a word, modulo the
 two orbit tail properties: small tails only occur with
 fold‑3 adjusted word or at the fp1nohit prefix, and the
@@ -5371,10 +5448,6 @@ to `n` plus the tail properties at steps `≤ n` give
 `Inv3` at `n`. -/
 theorem inv3_tickIter_bounded (n : Nat)
     (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
-    (hae1x1 : ∀ (k : Nat), k ≤ n → ∀ (p : List Sym) (y x : Sym) (t : List Sym),
-      tickIter k = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
-      ¬ (p = [s1, s1] ∧ x = s1))
     (hTtail : ∀ (k : Nat), k ≤ n → ∀ (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter k = p ++ y :: x :: t → AliveFrom 0 p →
       dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
@@ -5409,7 +5482,13 @@ theorem inv3_tickIter_bounded (n : Nat)
         tickIter k = p ++ y :: x :: t → AliveFrom 0 p →
         dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
         ¬ (p = [s1, s1] ∧ x = s1) :=
-      fun k hk => hae1x1 k (Nat.le_succ_of_le hk)
+      fun k hk p y x t hw _ _ ht2 =>
+        hae1x1_of_safe k
+          (fun j hj =>
+            (tickIter_safe_of_notBad_le j
+              (fun i hi => Hbad i (Nat.le_trans hi
+                (Nat.le_trans hj (Nat.le_trans hk (Nat.le_succ n)))))).2.1)
+          p y x t hw ht2
     have hTtailn : ∀ (k : Nat), k ≤ n →
         ∀ (p : List Sym) (y x : Sym) (t : List Sym),
         tickIter k = p ++ y :: x :: t → AliveFrom 0 p →
@@ -5423,7 +5502,7 @@ theorem inv3_tickIter_bounded (n : Nat)
               [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
                 dangerStep 0) = 2 → a ≠ s2 :=
       fun k hk => hTtail k (Nat.le_succ_of_le hk)
-    have _ih := ih Hbadn hae1x1n hTtailn
+    have _ih := ih Hbadn hTtailn
     have hsafe : ∀ k, k ≤ n → ¬ Dangerous (tickIter k) :=
       fun k hk =>
         (tickIter_safe_of_notBad_le k
@@ -5434,17 +5513,13 @@ theorem inv3_tickIter_bounded (n : Nat)
       (tickIter_safe_of_notBad_le n Hbadn).2.2.2
     have hstep := inv3_tickWord_step (tickIter n) hnd hlen3
       (tickIter_zeroFree n) hhead
-      (hae1x1n n (Nat.le_refl n)) (hTtailn n (Nat.le_refl n))
+      (hae1x1n n (Nat.le_refl n) ) (hTtailn n (Nat.le_refl n))
     intro u a b c hu hf ha2
     exact hstep u a b c hu hf ha2
 
 /-- `Inv3` at all iterates from the two orbit tail
 properties. -/
 theorem inv3_all_of_tail_props
-    (hae1x1 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
-      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
-      ¬ (p = [s1, s1] ∧ x = s1))
     (hTtail : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
       dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
@@ -5460,20 +5535,16 @@ theorem inv3_all_of_tail_props
     ∀ (n : Nat) (u : List Sym) (a b c : Sym),
       tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2 :=
   fun n => inv3_tickIter_bounded n (fun k _ => Hbad k)
-    (fun k _ => hae1x1 k) (fun k _ => hTtail k)
+    (fun k _ => hTtail k)
 
 
 /-- Fused final assembly: WC‑112 (`Targets.CounterSafe`)
 from the five remaining orbit properties — the two
-`Inv3` tail properties (`hae1x1`, `hTtail`) and the
+`Inv3` tail properties (`hTtail`) and the
 three dispatcher gaps (`hAe3`, `hOneOne`, `hFp11`) —
 by a simultaneous induction carrying non-badness up to
 `n` together with `Inv3` at `n`. -/
 theorem counterSafe_of_all_gaps
-    (hae1x1 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
-      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
-      ¬ (p = [s1, s1] ∧ x = s1))
     (hTtail : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
       dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
@@ -5534,8 +5605,13 @@ theorem counterSafe_of_all_gaps
       have hlen3 : 3 ≤ (tickIter n).length := tickIter_length_ge_three n hsafe
       have hhead : ∃ r, tickIter n = s1 :: r :=
         (tickIter_safe_of_notBad_le n Hn).2.2.2
+      have hae1x1n : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+          tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+          dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
+          ¬ (p = [s1, s1] ∧ x = s1) :=
+        fun p y x t hw _ _ ht2 => hae1x1_of_safe n hsafe p y x t hw ht2
       have hstep := inv3_tickWord_step (tickIter n) hnd hlen3
-        (tickIter_zeroFree n) hhead (hae1x1 n) (hTtail n)
+        (tickIter_zeroFree n) hhead hae1x1n (hTtail n)
       refine ⟨?_, ?_⟩
       · intro k hk
         by_cases hkn : k ≤ n
@@ -5877,10 +5953,6 @@ the ae=1 tail facts, and the fp1nohit tail facts.
 All dispatcher gaps are discharged by the assembled
 closers. -/
 theorem counterSafe_of_tail_props
-    (hae1x1 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
-      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
-      ¬ (p = [s1, s1] ∧ x = s1))
     (hTtail : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
       dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
@@ -6023,8 +6095,13 @@ theorem counterSafe_of_tail_props
       have hlen3 : 3 ≤ (tickIter n).length := tickIter_length_ge_three n hsafe
       have hhead : ∃ r, tickIter n = s1 :: r :=
         (tickIter_safe_of_notBad_le n Hn).2.2.2
+      have hae1x1n : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+          tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+          dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
+          ¬ (p = [s1, s1] ∧ x = s1) :=
+        fun p y x t hw _ _ ht2 => hae1x1_of_safe n hsafe p y x t hw ht2
       have hstep := inv3_tickWord_step (tickIter n) hnd hlen3
-        (tickIter_zeroFree n) hhead (hae1x1 n) (hTtail n)
+        (tickIter_zeroFree n) hhead hae1x1n (hTtail n)
       refine ⟨?_, ?_⟩
       · intro k hk
         by_cases hkn : k ≤ n
