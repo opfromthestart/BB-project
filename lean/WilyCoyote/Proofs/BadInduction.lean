@@ -2610,4 +2610,42 @@ theorem collapsed_ok_straggler_i282 :
 theorem collapsed_ok_straggler_i290 :
     collapsedOkFrom [] ([s1, flipSym s1] ++ [s2, s2, s1, s2, s2, s2, s2, s2, s2, s1, s1, s2, s1, s1, s1, s1, s1, s1, s1, s1]) = true := by decide
 
+/-- Ae3 deadcopy discharge for `[s2,s2]`-ending tails: the
+witness tail `t'` inherits the `[s2,s2]` ending, hence kills. -/
+theorem not_badConfig_tickWord_of_deadcopy_ae3_ends22
+    (p : List Sym) (y x : Sym) (t0 : List Sym)
+    (hz : ∀ z ∈ p ++ y :: x :: (t0 ++ [s2, s2]), z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length)
+    (hae3 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3) :
+    ¬ BadConfig (tickWord (p ++ y :: x :: (t0 ++ [s2, s2]))) := by
+  refine not_badConfig_tickWord_of_deadcopy_ae3 p y x (t0 ++ [s2, s2])
+    hz hp hd hp2 hae3 ?_
+  intro pre z post o1 o2 O' _ _ _ _ x' t' hpost
+  right
+  -- t' ends in [s2,s2], hence kills
+  have hB : post ++ ([flipSym (scanLast (p.foldl dangerStep 0) s2),
+        flipSym x] ++ (t0 ++ [s2, s2])) =
+      (post ++ ([flipSym (scanLast (p.foldl dangerStep 0) s2),
+        flipSym x] ++ t0)) ++ [s2, s2] := by
+    simp [List.append_assoc]
+  rw [hB] at hpost
+  have hne : (post ++ ([flipSym (scanLast (p.foldl dangerStep 0) s2),
+      flipSym x] ++ t0)) ≠ [] := by
+    simp
+  obtain ⟨c, u, hc⟩ : ∃ c u, (post ++
+      ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t0)) =
+      c :: u := by
+    cases h : (post ++ ([flipSym (scanLast (p.foldl dangerStep 0) s2),
+        flipSym x] ++ t0)) with
+    | nil => exact absurd h hne
+    | cons c u => exact ⟨c, u, rfl⟩
+  rw [hc] at hpost
+  have ht' : t' = u ++ [s2, s2] := by
+    have e := congrArg List.tail hpost
+    simpa using e.symm
+  exact ⟨[], u ++ [s2, s2], kills_append_right _ killingTails.1 u, by simp [ht']⟩
+
+
 end WilyCoyote.Solved
