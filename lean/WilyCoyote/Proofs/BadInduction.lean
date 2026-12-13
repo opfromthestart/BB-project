@@ -5317,4 +5317,106 @@ theorem counterSafe_of_all_gaps
   exact counterSafe_of_notBad (fun n => (key n).1 n (Nat.le_refl n))
 
 
+/-- Ae=1 residue at an iterate (`p = [s1,s1]`, `x = s1`)
+whose tail starts with `s1`: `Tw` begins
+`[s1,s2,s1,s2,s1]`, its only possible death prefix is
+`p' = [s1,s2,s1]` with `x'' = s1`, and the resulting
+region fold reaches `3`. -/
+theorem notBad_tickWord_of_deadcopy_one_one_x1_iter (n : Nat)
+    (t' : List Sym)
+    (hw : tickIter n = [s1, s1] ++ s2 :: s1 :: (s1 :: t'))
+    (hregx : t'.foldl dangerStep 1 ≠ 2) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hTw : tickWord (tickIter n) = [s1, s2, s1, s2, s1] ++ t' := by
+    rw [hw]
+    have e : (scanMids 0 [s1, s1]).map flipSym = [s2, s1] := by decide
+    have hfold : ([s1, s1]).foldl dangerStep 0 = 2 := by decide
+    unfold tickWord
+    rw [show visitWord ([s1, s1] ++ s2 :: s1 :: (s1 :: t')) =
+        visitAux 0 ([s1, s1] ++ s2 :: s1 :: (s1 :: t')) from rfl,
+      visitAux_deadcopy_shape 0 [s1, s1] s2 s1 (s1 :: t')
+        aliveFrom_one_one (by decide), e]
+    show cStep (s2 :: s1 :: ([flipSym (scanLast (([s1, s1]).foldl dangerStep 0) s2),
+      flipSym s1] ++ s1 :: t')) = _
+    rw [hfold]
+    show cStep (s2 :: s1 :: ([flipSym (scanLast 2 s2), flipSym s1] ++ s1 :: t')) = _
+    show s1 :: flipSym s1 :: ([flipSym (scanLast 2 s2), flipSym s1] ++ s1 :: t') = _
+    have e2 : flipSym (scanLast 2 s2) = s1 := rfl
+    have e3 : flipSym s1 = s2 := rfl
+    rw [e2, e3]
+    simp [List.append_assoc]
+  rw [hTw]
+  rintro ⟨p', y', x', t'', o1', o2', O'', hw', hal', hd', houts', -, hreg', -⟩
+  have hp'take : p' = ([s1, s2, s1, s2, s1] ++ t').take p'.length := by
+    rw [hw']
+    exact List.take_left.symm
+  have hdrop : y' :: x' :: t'' = ([s1, s2, s1, s2, s1] ++ t').drop p'.length := by
+    rw [hw']
+    exact List.drop_left.symm
+  by_cases hlen4 : 4 ≤ p'.length
+  · have hfoldge : p'.foldl dangerStep 0 = 3 := by
+      have hpre : p' = [s1, s2, s1, s2] ++ (s1 :: t').take (p'.length - 4) := by
+        rw [hp'take]
+        have eTw : ([s1, s2, s1, s2, s1] ++ t') =
+            [s1, s2, s1, s2] ++ (s1 :: t') := rfl
+        rw [eTw, List.take_append, List.take_of_length_le (by simpa using hlen4)]
+        simp
+      rw [hpre, List.foldl_append]
+      have e3 : (([s1, s2, s1, s2]).foldl dangerStep 0) = 3 := by decide
+      rw [e3]
+      exact dangerFold_three _
+    have hle := fold_le_two_of_alive p' 0 (by omega) hal'
+    omega
+  · by_cases hlen0 : p'.length = 0
+    · have hp0 : p' = [] := by
+        have h1 := hp'take
+        rw [hlen0] at h1
+        exact h1
+      subst hp0
+      rw [hlen0] at hdrop
+      simp only [List.drop_zero, List.append_cons, List.nil_append] at hdrop
+      obtain ⟨rfl, -, -⟩ := hdrop
+      exact absurd hd' (by decide)
+    · by_cases hlen1 : p'.length = 1
+      · have hp1 : p' = [s1] := by
+          have h1 := hp'take
+          rw [hlen1] at h1
+          exact h1
+        subst hp1
+        rw [hlen1] at hdrop
+        obtain ⟨rfl, -, -⟩ := hdrop
+        exact absurd hd' (by decide)
+      · by_cases hlen2 : p'.length = 2
+        · have hp2 : p' = [s1, s2] := by
+            have h1 := hp'take
+            rw [hlen2] at h1
+            exact h1
+          subst hp2
+          rw [hlen2] at hdrop
+          obtain ⟨rfl, -, -⟩ := hdrop
+          exact absurd hd' (by decide)
+        · have hlen3 : p'.length = 3 := by omega
+          have hp3 : p' = [s1, s2, s1] := by
+            have h1 := hp'take
+            rw [hlen3] at h1
+            exact h1
+          subst hp3
+          rw [hlen3] at hdrop
+          obtain ⟨rfl, rfl, rfl⟩ := hdrop
+          have houts2 : (scanMids 0 [s1, s2, s1]).map flipSym = [s2, s2, s1] := by
+            decide
+          rw [houts2] at houts'
+          simp only [List.cons.injEq] at houts'
+          obtain ⟨rfl, rfl, rfl⟩ := houts'
+          have ef : ([s1, s2, s1]).foldl dangerStep 0 = 2 := by decide
+          have e2 : flipSym (scanLast 2 s2) = s1 := rfl
+          have e3 : flipSym s1 = s2 := rfl
+          have e4 : dangerStep 1 (flipSym s2) = 2 := by decide
+          rw [ef, e2, e3, e4] at hreg'
+          change ([s1, s1, s2] ++ t').foldl dangerStep 2 = 2 at hreg'
+          rw [List.foldl_append] at hreg'
+          have e5 : ([s1, s1, s2]).foldl dangerStep 2 = 1 := by decide
+          rw [e5] at hreg'
+          exact hregx hreg'
+
 end WilyCoyote.Solved
