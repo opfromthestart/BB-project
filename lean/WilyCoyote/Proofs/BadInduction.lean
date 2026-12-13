@@ -6038,4 +6038,24 @@ theorem counterSafe_of_tail_props
 
 
 
+/-- Entry state after the adjusted pair, in terms of
+the adjusted fold state `ae`: `ds (ds ae s1) (flip x)`. -/
+theorem deadcopy_entry_formula (p : List Sym) (x : Sym) (t : List Sym)
+    (hz : ∀ z ∈ p ++ s2 :: x :: t, z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) s2 = 3) :
+    (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+      [flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x]).foldl
+        dangerStep 0 =
+      dangerStep (dangerStep
+        ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0) s1)
+        (flipSym x) := by
+  have hfoldp : p.foldl dangerStep 0 = 2 :=
+    (death_eq_two_s2 p s2 x t hz hp hd).1
+  have hb1 : flipSym (scanLast (p.foldl dangerStep 0) s2) = s1 := by
+    rw [hfoldp]
+    rfl
+  rw [List.foldl_append, hb1]
+  rfl
+
 end WilyCoyote.Solved
