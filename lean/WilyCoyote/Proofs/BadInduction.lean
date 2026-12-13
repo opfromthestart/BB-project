@@ -1069,4 +1069,62 @@ theorem miss_prefixes_one_one_one :
             List.length_nil] at hh
           omega
 
+/-- Witness extraction for the fp1 no-hit shape: if the tick
+output `[s1, s1, s1] ++ B` (with `B = [s1, flipSym x] ++ t`) is
+bad, the bad witness's death prefix extends the adjusted live
+prefix `[s1, s1, s1]` (the inside case contradicts
+`miss_prefixes_one_one_one`), yielding a decomposition of `B`
+whose witness region fold ends at 2 with no killing suffix. -/
+theorem badConfig_fp1_nohit_witness (x : Sym) (t : List Sym)
+    (hbad : BadConfig ([s1, s1, s1] ++ ([s1, flipSym x] ++ t))) :
+    ∃ bs y'' x'' t'' o1 o2 O'',
+      [s1, flipSym x] ++ t = bs ++ y'' :: x'' :: t'' ∧
+      (scanMids 0 ([s1, s1, s1] ++ bs)).map flipSym = o1 :: o2 :: O'' ∧
+      ((O'' ++
+        [flipSym (scanLast (([s1, s1, s1] ++ bs).foldl dangerStep 0) y''),
+         flipSym x''] ++ t'').foldl dangerStep
+        (dangerStep 1 (flipSym o2))) = 2 ∧
+      (¬ ∃ u s, Kills s ∧ t'' = u ++ s) := by
+  obtain ⟨p', y', x', t', o1, o2, O', hw', halive', hd', hO', hmiss', hreg',
+    hnokill'⟩ := hbad
+  have heq : [s1, s1, s1] ++ ([s1, flipSym x] ++ t) =
+      p' ++ (y' :: x' :: t') := hw'
+  rcases (List.append_eq_append_iff.mp heq) with h | h
+  · obtain ⟨bs, hp'eq, hB⟩ := h
+    refine ⟨bs, y', x', t', o1, o2, O', hB, ?_, ?_, hnokill'⟩
+    · rw [← hp'eq]
+      exact hO'
+    · rw [hp'eq] at hreg'
+      exact hreg'
+  · exfalso
+    obtain ⟨bs, hA, hB⟩ := h
+    cases bs with
+    | nil =>
+      simp only [List.append_nil] at hA
+      have hz' : y' = s1 := by
+        have e := congrArg List.head? hB
+        simp at e
+        exact e
+      subst hz'
+      have hmiss := miss_prefixes_one_one_one p' [] (by
+        rw [hA]; simp)
+      have hfold : ([s1, s1, s1] : List Sym).foldl dangerStep 0 = 0 := rfl
+      have e1 : dangerStep 0 s1 = 1 := rfl
+      rw [← hA, hfold, e1] at hd'
+      exact absurd hd' (by decide)
+    | cons z bs' =>
+      have hz' : z = y' := by
+        have e := congrArg List.head? hB
+        simp at e
+        exact e.symm
+      have hmiss := miss_prefixes_one_one_one (p' ++ [z]) bs' (by
+        rw [hA]
+        simp [List.append_assoc])
+      have hfold : ((p' ++ [z]).foldl dangerStep 0) =
+          dangerStep (p'.foldl dangerStep 0) z := by
+        rw [List.foldl_append]
+        simp
+      rw [hfold, hz'] at hmiss
+      exact hmiss hd'
+
 end WilyCoyote.Solved
