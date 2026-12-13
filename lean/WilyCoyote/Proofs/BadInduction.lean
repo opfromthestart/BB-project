@@ -4973,6 +4973,220 @@ theorem inv3_tickWord_of_deadcopy_one_one_x1 (t : List Sym)
   · exact ht3
 
 
+/-- Tick output at a deadcopy decomposition, in
+adjusted-live form. -/
+theorem tickWord_deadcopy_adjlive_form (p : List Sym) (x : Sym)
+    (t : List Sym)
+    (hz : ∀ z ∈ p ++ s2 :: x :: t, z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) s2 = 3)
+    (hp2 : 2 ≤ p.length) :
+    tickWord (p ++ s2 :: x :: t) =
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+        ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) := by
+  obtain ⟨u1, v, t0, hp_eq⟩ : ∃ u1 v t0, p = u1 :: v :: t0 := by
+    cases p with
+    | nil => simp at hp2
+    | cons c1 p1 =>
+      cases p1 with
+      | nil => simp at hp2
+      | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+  have houts : ∃ o1 o2 O', (scanMids 0 p).map flipSym = o1 :: o2 :: O' := by
+    rw [hp_eq]
+    exact ⟨flipSym (scanMid 0 u1),
+      flipSym (scanMid (dangerStep 0 u1) v),
+      (scanMids (dangerStep (dangerStep 0 u1) v) t0).map flipSym, rfl⟩
+  obtain ⟨o1, o2, O', hO⟩ := houts
+  have hadj : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p =
+      s1 :: flipSym o2 :: O' := by
+    have hO2 : (scanMids 0 p).map flipSym = o1 :: o2 :: O' := hO
+    rw [hp_eq, jAdjLive_init]
+    have ho2 : flipSym (flipSym (scanMid (dangerStep 0 u1) v)) = flipSym o2 := by
+      have e := congrArg List.tail hO2
+      rw [hp_eq] at e
+      simp only [scanMids, List.map_cons, List.tail_cons] at e
+      have e2 := congrArg List.head? e
+      simp at e2
+      exact congrArg flipSym e2
+    have hoO : (scanMids (dangerStep (dangerStep 0 u1) v) t0).map flipSym = O' := by
+      have e := congrArg List.tail (congrArg List.tail hO2)
+      rw [hp_eq] at e
+      simp only [scanMids, List.map_cons, List.tail_cons] at e
+      exact e
+    rw [ho2, hoO]
+  unfold tickWord
+  rw [show visitWord (p ++ s2 :: x :: t) =
+      visitAux 0 (p ++ s2 :: x :: t) from rfl,
+    visitAux_deadcopy_shape 0 p s2 x t hp hd, hO, hadj]
+  show cStep (o1 :: o2 :: (O' ++
+    [flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t)) = _
+  show s1 :: flipSym o2 :: (O' ++
+    [flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ t) = _
+  simp [List.append_assoc]
+
+/-- Auxiliary: last-three extraction for an adjusted
+append form. -/
+theorem adjlive_drop_eq (A B : List Sym) (u : List Sym) (a b d : Sym)
+    (heq : u ++ [a, b, d] = A ++ B) :
+    [a, b, d] = (A ++ B).drop u.length := by
+  rw [← heq]
+  exact List.drop_left.symm
+
+/-- Auxiliary: take extraction for an adjusted
+append form. -/
+theorem adjlive_take_eq (A B : List Sym) (u : List Sym) (a b d : Sym)
+    (heq : u ++ [a, b, d] = A ++ B) :
+    u = (A ++ B).take u.length := by
+  rw [← heq]
+  exact List.take_left.symm
+
+/-- `Inv3` for deadcopy ticks with one-element tail:
+the last three cells are the appended pair plus the
+tail cell, whose head is `s1`. Word-level. -/
+theorem inv3_tickWord_of_deadcopy_tail1 (p : List Sym) (x c : Sym)
+    (hz : ∀ z ∈ p ++ s2 :: x :: [c], z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) s2 = 3)
+    (hp2 : 2 ≤ p.length) :
+    ∀ (u : List Sym) (a b d : Sym),
+      tickWord (p ++ s2 :: x :: [c]) = u ++ [a, b, d] →
+      u.foldl dangerStep 0 = 2 → a ≠ s2 := by
+  have hTw := tickWord_deadcopy_adjlive_form p x [c] hz hp hd hp2
+  intro u a b d hu hfold2u ha2
+  subst ha2
+  have hfoldp : p.foldl dangerStep 0 = 2 :=
+    (death_eq_two_s2 p s2 x [c] hz hp hd).1
+  have hb1 : flipSym (scanLast (p.foldl dangerStep 0) s2) = s1 := by
+    rw [hfoldp]
+    rfl
+  have heq : u ++ [s2, b, d] =
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+        ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ [c]) := by
+    rw [← hu, hTw]
+  have hulen : u.length =
+      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).length := by
+    have h1 := congrArg List.length heq
+    simp only [List.length_append, List.length_cons, List.length_nil] at h1
+    omega
+  have hdrop := adjlive_drop_eq _ _ u s2 b d heq
+  rw [hulen, List.drop_append, List.drop_of_length_le (Nat.le_refl _)] at hdrop
+  simp only [Nat.sub_self, List.drop_zero, List.nil_append] at hdrop
+  have hhead := congrArg List.head? hdrop
+  simp only [List.head?_cons, Option.some.injEq] at hhead
+  have e1 : ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ [c]) =
+      flipSym (scanLast (p.foldl dangerStep 0) s2) :: (flipSym x :: [c]) := rfl
+  rw [e1] at hhead
+  simp only [List.head?_cons, Option.some.injEq] at hhead
+  rw [hb1] at hhead
+  exact absurd hhead (by decide)
+
+/-- `Inv3` for deadcopy ticks with two-element tail,
+away from the unique failing family `(p = [s1,s1],
+x = s1)`: the last-3 prefix is `adjlive ++ [s1]`,
+folding by `ds(ae, s1)`. Word-level. -/
+theorem inv3_tickWord_of_deadcopy_tail2 (p : List Sym) (x c1 c2 : Sym)
+    (hz : ∀ z ∈ p ++ s2 :: x :: [c1, c2], z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) s2 = 3)
+    (hp2 : 2 ≤ p.length)
+    (hbad : ¬ (p = [s1, s1] ∧ x = s1)) :
+    ∀ (u : List Sym) (a b d : Sym),
+      tickWord (p ++ s2 :: x :: [c1, c2]) = u ++ [a, b, d] →
+      u.foldl dangerStep 0 = 2 → a ≠ s2 := by
+  have hTw := tickWord_deadcopy_adjlive_form p x [c1, c2] hz hp hd hp2
+  intro u a b d hu hfold2u ha2
+  subst ha2
+  have hfoldp : p.foldl dangerStep 0 = 2 :=
+    (death_eq_two_s2 p s2 x [c1, c2] hz hp hd).1
+  have hb1 : flipSym (scanLast (p.foldl dangerStep 0) s2) = s1 := by
+    rw [hfoldp]
+    rfl
+  have heq : u ++ [s2, b, d] =
+      jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+        ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++ [c1, c2]) := by
+    rw [← hu, hTw]
+  have hulen : u.length =
+      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).length + 1 := by
+    have h1 := congrArg List.length heq
+    simp only [List.length_append, List.length_cons, List.length_nil] at h1
+    omega
+  have htake := adjlive_take_eq _ _ u s2 b d heq
+  rw [hulen, List.take_append,
+    List.take_of_length_le (Nat.le_succ _)] at htake
+  simp only [Nat.add_sub_cancel_left] at htake
+  have h2 : ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++
+      [c1, c2]).take 1 =
+      [flipSym (scanLast (p.foldl dangerStep 0) s2)] := rfl
+  rw [h2] at htake
+  have hdrop := adjlive_drop_eq _ _ u s2 b d heq
+  have ha2eq : s2 = flipSym x := by
+    rw [hulen, List.drop_append,
+      List.drop_of_length_le (Nat.le_succ _)] at hdrop
+    simp only [Nat.add_sub_cancel_left, List.nil_append] at hdrop
+    have hhead := congrArg List.head? hdrop
+    simp only [List.head?_cons, Option.some.injEq] at hhead
+    have e1 : ([flipSym (scanLast (p.foldl dangerStep 0) s2), flipSym x] ++
+        [c1, c2]).drop 1 = flipSym x :: [c1, c2] := rfl
+    rw [e1] at hhead
+    simp only [List.head?_cons, Option.some.injEq] at hhead
+    exact hhead
+  have hz_p : ∀ z ∈ p, z ≠ s0 :=
+    fun z hzmem => hz z (List.mem_append_left _ hzmem)
+  have hfoldae : u.foldl dangerStep 0 =
+      dangerStep ((jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1) s1 := by
+    rw [htake, List.foldl_append, hb1]
+    have h2 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 =
+        (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 :=
+      jRun_a2 _ _
+    rw [← h2]
+    rfl
+  have haecase : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 0 ∨
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 1 ∨
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 2 ∨
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3 := by
+    have hle : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≤ 3 := by
+      rw [jRun_a2]
+      exact dangerFold_le_three_from2 _ 0 (by decide)
+    omega
+  rcases haecase with hae | hae | hae | hae
+  · rw [hae] at hfoldae
+    have e : dangerStep 0 s1 = 1 := rfl
+    rw [e] at hfoldae
+    omega
+  · have hplen2 : p.length ≤ 2 := ae1_length_le_two p hz_p hp hfoldp hae
+    have hpleneq : p.length = 2 := by omega
+    have hpform : p = [s1, s1] := by
+      cases p with
+      | nil => simp at hpleneq
+      | cons c1' p1 =>
+        cases p1 with
+        | nil => simp at hpleneq
+        | cons c2' p2 =>
+          cases p2 with
+          | nil =>
+            have hfold2 : ([c1', c2']).foldl dangerStep 0 = 2 := hfoldp
+            cases c1' <;> cases c2' <;>
+              first | rfl | exact absurd hfold2 (by decide)
+          | cons c3' p3 => simp at hpleneq
+    subst hpform
+    cases x with
+    | s0 =>
+      have hmem : s0 ∈ [s1, s1] ++ s2 :: s0 :: [c1, c2] := by simp
+      exact absurd rfl (hz s0 hmem)
+    | s1 => exact absurd ⟨rfl, rfl⟩ hbad
+    | s2 =>
+      have e : flipSym s2 = s1 := rfl
+      rw [e] at ha2eq
+      exact absurd ha2eq (by decide)
+  · rw [hae] at hfoldae
+    have e : dangerStep 2 s1 = 0 := rfl
+    rw [e] at hfoldae
+    omega
+  · rw [hae] at hfoldae
+    have e : dangerStep 3 s1 = 3 := rfl
+    rw [e] at hfoldae
+    omega
+
 /-- One-step `Inv3` preservation at a word, modulo the
 two orbit tail properties: small tails only occur with
 fold‑3 adjusted word or at the fp1nohit prefix, and the
@@ -4985,12 +5199,10 @@ theorem inv3_tickWord_step (w : List Sym)
     (hlen3 : 3 ≤ w.length)
     (hz : ∀ z ∈ w, z ≠ s0)
     (hhead : ∃ r, w = s1 :: r)
-    (hsmall : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+    (hae1x1 : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
       w = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → t ≠ [] →
-      t.length ≤ 2 →
-      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 = 3 ∨
-        p = [s1, s2, s1])
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
+      ¬ (p = [s1, s1] ∧ x = s1))
     (hTtail : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
       w = p ++ y :: x :: t → AliveFrom 0 p →
       dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
@@ -5118,17 +5330,34 @@ theorem inv3_tickWord_step (w : List Sym)
           · rw [hw]
             exact inv3_tickWord_of_deadcopy_tail p s2 x t hzw hp hd hp2 ht3
               (hTtail p s2 x t hw hp hd ht3 hfold3 h11)
-      · have ht2 : t.length ≤ 2 := by omega
-        rcases hsmall p s2 x t hw hp hd ht0 ht2 with hf3 | hp121
-        · rw [hw]
-          exact inv3_tickWord_of_deadcopy_fold3 p s2 x t hzw hp hd hp2
-            ht0 hf3
-        · have hx : x ≠ s0 := by
-            apply hzw
-            simp
-          subst hp121
+      · have htpos : 0 < t.length := by
+          cases t with
+          | nil => exact absurd rfl ht0
+          | cons c r => simp
+        have htlen : t.length = 1 ∨ t.length = 2 := by omega
+        rcases htlen with ht1 | ht2
+        · obtain ⟨c, rfl⟩ : ∃ c, t = [c] := by
+            cases t with
+            | nil => simp at ht1
+            | cons c t1 =>
+              cases t1 with
+              | nil => exact ⟨c, rfl⟩
+              | cons c2 t2 => simp at ht1
           rw [hw]
-          exact inv3_tickWord_fp1nohit_small x t hx hzw ht2
+          exact inv3_tickWord_of_deadcopy_tail1 p x c hzw hp hd hp2
+        · obtain ⟨c1, c2, rfl⟩ : ∃ c1 c2, t = [c1, c2] := by
+            cases t with
+            | nil => simp at ht2
+            | cons c1 t1 =>
+              cases t1 with
+              | nil => simp at ht2
+              | cons c2 t2 =>
+                cases t2 with
+                | nil => exact ⟨c1, c2, rfl⟩
+                | cons c3 t3 => simp at ht2
+          rw [hw]
+          exact inv3_tickWord_of_deadcopy_tail2 p x c1 c2 hzw hp hd hp2
+            (hae1x1 p s2 x [c1, c2] hw hp hd ht2)
 
 /-- `Inv3` at all iterates, from the two orbit tail
 properties at every step. Bounded form: non-badness up
@@ -5136,12 +5365,10 @@ to `n` plus the tail properties at steps `≤ n` give
 `Inv3` at `n`. -/
 theorem inv3_tickIter_bounded (n : Nat)
     (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
-    (hsmall : ∀ (k : Nat), k ≤ n → ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+    (hae1x1 : ∀ (k : Nat), k ≤ n → ∀ (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter k = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → t ≠ [] →
-      t.length ≤ 2 →
-      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 = 3 ∨
-        p = [s1, s2, s1])
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
+      ¬ (p = [s1, s1] ∧ x = s1))
     (hTtail : ∀ (k : Nat), k ≤ n → ∀ (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter k = p ++ y :: x :: t → AliveFrom 0 p →
       dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
@@ -5170,14 +5397,12 @@ theorem inv3_tickIter_bounded (n : Nat)
   | succ n ih =>
     have Hbadn : ∀ k, k ≤ n → ¬ BadConfig (tickIter k) :=
       fun k hk => Hbad k (Nat.le_succ_of_le hk)
-    have hsmalln : ∀ (k : Nat), k ≤ n →
+    have hae1x1n : ∀ (k : Nat), k ≤ n →
         ∀ (p : List Sym) (y x : Sym) (t : List Sym),
         tickIter k = p ++ y :: x :: t → AliveFrom 0 p →
-        dangerStep (p.foldl dangerStep 0) y = 3 → t ≠ [] →
-        t.length ≤ 2 →
-        (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 = 3 ∨
-          p = [s1, s2, s1] :=
-      fun k hk => hsmall k (Nat.le_succ_of_le hk)
+        dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
+        ¬ (p = [s1, s1] ∧ x = s1) :=
+      fun k hk => hae1x1 k (Nat.le_succ_of_le hk)
     have hTtailn : ∀ (k : Nat), k ≤ n →
         ∀ (p : List Sym) (y x : Sym) (t : List Sym),
         tickIter k = p ++ y :: x :: t → AliveFrom 0 p →
@@ -5190,7 +5415,7 @@ theorem inv3_tickIter_bounded (n : Nat)
               [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
                 dangerStep 0) = 2 → a ≠ s2 :=
       fun k hk => hTtail k (Nat.le_succ_of_le hk)
-    have _ih := ih Hbadn hsmalln hTtailn
+    have _ih := ih Hbadn hae1x1n hTtailn
     have hsafe : ∀ k, k ≤ n → ¬ Dangerous (tickIter k) :=
       fun k hk =>
         (tickIter_safe_of_notBad_le k
@@ -5201,19 +5426,17 @@ theorem inv3_tickIter_bounded (n : Nat)
       (tickIter_safe_of_notBad_le n Hbadn).2.2.2
     have hstep := inv3_tickWord_step (tickIter n) hnd hlen3
       (tickIter_zeroFree n) hhead
-      (hsmalln n (Nat.le_refl n)) (hTtailn n (Nat.le_refl n))
+      (hae1x1n n (Nat.le_refl n)) (hTtailn n (Nat.le_refl n))
     intro u a b c hu hf ha2
     exact hstep u a b c hu hf ha2
 
 /-- `Inv3` at all iterates from the two orbit tail
 properties. -/
 theorem inv3_all_of_tail_props
-    (hsmall : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+    (hae1x1 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → t ≠ [] →
-      t.length ≤ 2 →
-      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 = 3 ∨
-        p = [s1, s2, s1])
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
+      ¬ (p = [s1, s1] ∧ x = s1))
     (hTtail : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
       dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
@@ -5228,22 +5451,20 @@ theorem inv3_all_of_tail_props
     ∀ (n : Nat) (u : List Sym) (a b c : Sym),
       tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2 :=
   fun n => inv3_tickIter_bounded n (fun k _ => Hbad k)
-    (fun k _ => hsmall k) (fun k _ => hTtail k)
+    (fun k _ => hae1x1 k) (fun k _ => hTtail k)
 
 
 /-- Fused final assembly: WC‑112 (`Targets.CounterSafe`)
 from the five remaining orbit properties — the two
-`Inv3` tail properties (`hsmall`, `hTtail`) and the
+`Inv3` tail properties (`hae1x1`, `hTtail`) and the
 three dispatcher gaps (`hAe3`, `hOneOne`, `hFp11`) —
 by a simultaneous induction carrying non-badness up to
 `n` together with `Inv3` at `n`. -/
 theorem counterSafe_of_all_gaps
-    (hsmall : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+    (hae1x1 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → t ≠ [] →
-      t.length ≤ 2 →
-      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 = 3 ∨
-        p = [s1, s2, s1])
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
+      ¬ (p = [s1, s1] ∧ x = s1))
     (hTtail : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
       dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
@@ -5304,7 +5525,7 @@ theorem counterSafe_of_all_gaps
       have hhead : ∃ r, tickIter n = s1 :: r :=
         (tickIter_safe_of_notBad_le n Hn).2.2.2
       have hstep := inv3_tickWord_step (tickIter n) hnd hlen3
-        (tickIter_zeroFree n) hhead (hsmall n) (hTtail n)
+        (tickIter_zeroFree n) hhead (hae1x1 n) (hTtail n)
       refine ⟨?_, ?_⟩
       · intro k hk
         by_cases hkn : k ≤ n
@@ -5646,12 +5867,10 @@ the ae=1 tail facts, and the fp1nohit tail facts.
 All dispatcher gaps are discharged by the assembled
 closers. -/
 theorem counterSafe_of_tail_props
-    (hsmall : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+    (hae1x1 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
-      dangerStep (p.foldl dangerStep 0) y = 3 → t ≠ [] →
-      t.length ≤ 2 →
-      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 = 3 ∨
-        p = [s1, s2, s1])
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 2 →
+      ¬ (p = [s1, s1] ∧ x = s1))
     (hTtail : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
       tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
       dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
@@ -5794,7 +6013,7 @@ theorem counterSafe_of_tail_props
       have hhead : ∃ r, tickIter n = s1 :: r :=
         (tickIter_safe_of_notBad_le n Hn).2.2.2
       have hstep := inv3_tickWord_step (tickIter n) hnd hlen3
-        (tickIter_zeroFree n) hhead (hsmall n) (hTtail n)
+        (tickIter_zeroFree n) hhead (hae1x1 n) (hTtail n)
       refine ⟨?_, ?_⟩
       · intro k hk
         by_cases hkn : k ≤ n
@@ -5805,6 +6024,7 @@ theorem counterSafe_of_tail_props
       · intro u a b c hu hf ha2
         exact hstep u a b c hu hf ha2
   exact counterSafe_of_notBad (fun n => (key n).1 n (Nat.le_refl n))
+
 
 
 end WilyCoyote.Solved
