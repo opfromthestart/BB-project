@@ -9947,4 +9947,26 @@ theorem ae3_indicator_bad : BadConfig ([s1, s1] ++ s2 :: s2 :: [s2, s1, s1, s1])
               omega
   exact badConfig_of_one_one s2 [s2, s1, s1, s1] hdeath hmiss hreg hnkill
 
+
+/-- Fold-vector diagnostic: the bundle word
+`[s1,s1,s2,s2,s1,s1,s1]` (orbit fold-vector
+`(3,3,3,3,3,2,1)` at ending `[s2,s1,s1,s1]`)
+ticks to `[s1,s2,s1,s1,s1,s1,s1]`, whose
+fold-vector `(0,2,1,0,2,1,1)` at ending
+`[s1,s1,s1,s1]` does not occur on the orbit.
+So (ending, length-6 fold-vector) membership
+is not one-step preserved either. -/
+theorem foldvec_transition_witness :
+    tickWord [s1, s1, s2, s2, s1, s1, s1] =
+      [s1, s2, s1, s1, s1, s1, s1] := by
+  decide
+
+/-- The successor's total fold is 0
+(first component of the non-orbit
+fold-vector). -/
+theorem foldvec_transition_fold :
+    List.foldl dangerStep 0 [s1, s2, s1, s1, s1, s1, s1] = 0 := by
+  decide
+
+
 end WilyCoyote.Solved
