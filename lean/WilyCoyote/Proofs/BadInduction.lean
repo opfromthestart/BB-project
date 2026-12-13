@@ -3951,4 +3951,135 @@ theorem eq_one_one_of_ae1_death_iter (n : Nat)
   rw [hp_eq, hu, hv]
 
 
+-- Filter F_ae0: among reachable joint states, `a = 2 ∧ a2 = 0`
+-- only occurs with hit already set, or at index 3 with
+-- pattern offset 0 or 2.
+set_option maxRecDepth 8192 in
+theorem jGood_ae0_dichotomy :
+    jGoodList.all (fun s => !(s.1 == 2 && s.2.2.1 == 0) ||
+      (s.2.2.2.2.2.2.1 ||
+        (s.2.2.2.2.2.2.2.2 == 3 && s.2.2.2.2.2.2.2.1 == 0) ||
+        (s.2.2.2.2.2.2.2.2 == 3 && s.2.2.2.2.2.2.2.1 == 2))) = true := rfl
+
+/-- Dichotomy for `ae = 0` deadcopy deaths at iterates:
+either the `J` hit is set (handled by
+`notBad_tickWord_of_deadcopy_hit_iter` when the concrete
+hit prefix `[s1,s2,s1,s1,s2]` occurs — otherwise the
+residue needs the hit core directly), or the death prefix
+is exactly `[s1,s2,s1]`. -/
+theorem ae0_branch_iter (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hae0 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 0) :
+    (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.1 = true ∨
+      p = [s1, s2, s1] := by
+  have hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+    rw [← hw]
+    exact tickIter_zeroFree n
+  have hz_p : ∀ z ∈ p, z ≠ s0 :=
+    fun z hzmem => hz z (List.mem_append_left _ hzmem)
+  obtain ⟨hfold2, -⟩ := death_eq_two_s2 p y x t hz hp hd
+  have hmem : jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p ∈ jGoodList :=
+    jRun_mem _ jGood_init p hz_p hp
+  have hall0 := jGood_ae0_dichotomy
+  rw [List.all_eq_true] at hall0
+  have h1 := hall0 _ hmem
+  have ha1 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).1 = 2 := by
+    rw [jRun_fst]
+    exact hfold2
+  have hb1 : ((jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).1 == 2) = true := by
+    simp [ha1]
+  have hb2 : ((jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 == 0) = true := by
+    simp [hae0]
+  rw [hb1, hb2] at h1
+  simp only [Bool.true_and, Bool.not_true, Bool.false_or, Bool.or_eq_true,
+    Bool.and_eq_true, beq_iff_eq] at h1
+  have hbranch : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.1 = true ∨
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.2.2 = 3 := by
+    rcases h1 with (h | h) | h
+    · exact Or.inl h
+    · exact Or.inr h.1
+    · exact Or.inr h.1
+  rcases hbranch with hhit | hidx3
+  · left
+    exact hhit
+  · right
+    have hidxle : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.2.2 ≤ 3 := by
+      omega
+    have hidxeq : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.2.2.2.2.2.2 =
+        min p.length 6 := jRun_idx_init p
+    have hple3 : p.length ≤ 3 := by omega
+    have hhead : ∃ r, tickIter n = s1 :: r :=
+      (tickIter_safe_of_notBad_le n Hbad).2.2.2
+    have hp2 : 2 ≤ p.length :=
+      death_position_ge_two (tickIter n) (tickIter_zeroFree n) hhead p y x t hw hp hd
+    have hlen : p.length = 2 ∨ p.length = 3 := by omega
+    obtain ⟨u, v, t0, hp_eq⟩ : ∃ u v t0, p = u :: v :: t0 := by
+      cases p with
+      | nil => simp at hp2
+      | cons c1 p1 =>
+        cases p1 with
+        | nil => simp at hp2
+        | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+    have hu : u = s1 := by
+      obtain ⟨r, hr⟩ := hhead
+      rw [hr, hp_eq] at hw
+      simp only [List.cons_append, List.cons.injEq] at hw
+      exact hw.1.symm
+    have hvne' : v ≠ s0 := by
+      apply hz_p
+      rw [hp_eq]
+      exact List.mem_cons_of_mem _ (by simp)
+    have hv : v = s1 ∨ v = s2 := by
+      cases v with
+      | s0 => exact absurd rfl hvne'
+      | s1 => exact Or.inl rfl
+      | s2 => exact Or.inr rfl
+    have ht0cases : t0 = [] ∨ ∃ w, t0 = [w] := by
+      rcases hlen with h | h
+      · left
+        have hh := congrArg List.length hp_eq
+        simp only [List.length_cons] at hh
+        rw [h] at hh
+        cases t0 with
+        | nil => rfl
+        | cons c r => simp at hh
+      · right
+        have hh := congrArg List.length hp_eq
+        simp only [List.length_cons] at hh
+        rw [h] at hh
+        cases t0 with
+        | nil => simp at hh
+        | cons c r =>
+          cases r with
+          | nil => exact ⟨c, rfl⟩
+          | cons c2 r2 => simp at hh
+    rcases ht0cases with ht0 | ⟨w, ht0⟩
+    · subst ht0
+      exfalso
+      have hlenp : p.length = 2 := by
+        rw [hp_eq]
+        rfl
+      omega
+    · subst ht0
+      have hwne : w ≠ s0 := by
+        apply hz_p
+        rw [hp_eq]
+        exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (by simp))
+      rw [hp_eq, hu] at hfold2
+      rw [hp_eq, hu]
+      rcases hv with rfl | rfl
+      · cases w with
+        | s0 => exact absurd rfl hwne
+        | s1 => exact absurd hfold2 (by decide)
+        | s2 => exact absurd hfold2 (by decide)
+      · cases w with
+        | s0 => exact absurd rfl hwne
+        | s1 => rfl
+        | s2 => exact absurd hfold2 (by decide)
+
+
 end WilyCoyote.Solved
