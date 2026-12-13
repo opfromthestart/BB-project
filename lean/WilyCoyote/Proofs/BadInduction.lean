@@ -4163,4 +4163,99 @@ theorem ae0_branch_iter (n : Nat)
         | s2 => exact absurd hfold2 (by decide)
 
 
+/-- Residue dispatcher: case split on the adjusted end
+`ae` of the death prefix, dispatching to the discharged
+branches (`ae = 2`; `ae = 3` with `[s2,s2]` endings at
+`tickIter n`; `ae = 0` via the dichotomy's hit branch and
+the `[s2,s2]`-ending fp1nohit branch); the remaining
+branches are isolated as hypotheses `hAe3` (ae=3 rest),
+`hOneOne` (ae=1, forcing `p=[s1,s1]`), and `hFp11`
+(ae=0, `p=[s1,s2,s1]`, `[s1,s1]`-ending tails). -/
+theorem hres_dispatcher (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (hend22 : ∃ u, tickIter n = u ++ [s2, s2])
+    (hInv3n : ∀ (u : List Sym) (a b c : Sym),
+      tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2)
+    (hAe3 : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3 →
+      ¬ BadConfig (tickWord (tickIter n)))
+    (hOneOne : ∀ (t : List Sym) (x : Sym),
+      tickIter n = [s1, s1] ++ s2 :: x :: t →
+      ¬ BadConfig (tickWord (tickIter n)))
+    (hFp11 : ∀ (x : Sym) (t : List Sym),
+      tickIter n = [s1, s2, s1] ++ s2 :: x :: t →
+      ¬ BadConfig (tickWord (tickIter n)))
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+    rw [← hw]
+    exact tickIter_zeroFree n
+  have hz_p : ∀ z ∈ p, z ≠ s0 :=
+    fun z hzmem => hz z (List.mem_append_left _ hzmem)
+  have haele : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 ≤ 3 := by
+    have h2 := jRun_a2 (0, 0, 0, 0, 0, 0, false, 0, 0) p
+    rw [h2]
+    exact dangerFold_le_three_from2 _ 0 (by decide)
+  have haecases : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 0 ∨
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 1 ∨
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 2 ∨
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3 := by omega
+  rcases haecases with hae | hae | hae | hae
+  · -- ae = 0: dichotomy
+    rcases ae0_branch_iter n Hbad p y x t hw hp hd hae with hhit | hp121
+    · -- hit branch: generic jhit discharge (ae = 0 ≠ 3)
+      have hheadp : ∃ r, p = s1 :: r := by
+        have hhead : ∃ r, tickIter n = s1 :: r :=
+          (tickIter_safe_of_notBad_le n Hbad).2.2.2
+        have hp2 : 2 ≤ p.length :=
+          death_position_ge_two (tickIter n) (tickIter_zeroFree n) hhead p y x t hw hp hd
+        obtain ⟨r, hr⟩ := hhead
+        cases p with
+        | nil => simp at hp2
+        | cons c r' =>
+          refine ⟨r', ?_⟩
+          rw [List.cons_append] at hw
+          rw [hr] at hw
+          simp only [List.cons.injEq] at hw
+          rw [hw.1]
+      exact notBad_tickWord_of_deadcopy_jhit_iter n p y x t hw hp hd hheadp hhit
+        (by rw [hae]; decide)
+    · -- p = [1,2,1]: endings dispatch
+      have hdeath := hdeath_bundle (tickIter n) (tickIter_zeroFree n)
+        (tickIter_safe_of_notBad_le n Hbad).2.2.2 hInv3n p y x t hw hp hd
+      have ht1ne : t.length ≠ 1 := hdeath.2
+      by_cases h22 : ∃ u, tickIter n = u ++ [s2, s2]
+      · have hy2 : y = s2 := (death_eq_two_s2 p y x t hz hp hd).2
+        subst hy2
+        rw [hp121] at hw
+        by_cases ht2 : 2 ≤ t.length
+        · exact notBad_tickWord_of_deadcopy_fp1_nohit_iter n h22 x t hw ht2
+        · exact hFp11 x t hw
+      · have hy2 : y = s2 := (death_eq_two_s2 p y x t hz hp hd).2
+        subst hy2
+        exact hFp11 x t (by rwa [hp121] at hw)
+  · -- ae = 1: classification p = [1,1]
+    have hp11 : p = [s1, s1] := eq_one_one_of_ae1_death_iter n Hbad p y x t hw hp hd hae
+    obtain ⟨hfoldy, hy2⟩ := death_eq_two_s2 p y x t hz hp hd
+    subst hy2
+    rw [hp11] at hw
+    exact hOneOne t x hw
+  · -- ae = 2: discharged
+    exact notBad_tickWord_of_deadcopy_ae2_iter n Hbad p y x t hw hp hd hae
+  · -- ae = 3: endings dispatch
+    have hdeath := hdeath_bundle (tickIter n) (tickIter_zeroFree n)
+      (tickIter_safe_of_notBad_le n Hbad).2.2.2 hInv3n p y x t hw hp hd
+    have ht1ne : t.length ≠ 1 := hdeath.2
+    by_cases h22 : ∃ u, tickIter n = u ++ [s2, s2]
+    · by_cases ht2 : 2 ≤ t.length
+      · exact notBad_tickWord_of_deadcopy_ae3_iter n Hbad h22 hInv3n p y x t hw hp hd ht2 hae
+      · exact hAe3 p y x t hw hp hd hae
+    · exact hAe3 p y x t hw hp hd hae
+
+
 end WilyCoyote.Solved
