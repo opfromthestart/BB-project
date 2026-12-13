@@ -6781,4 +6781,37 @@ theorem x2_tail_fold_of_suffix (t'' : List Sym) (entry : Nat)
     rcases hm with hm | hm <;> rw [hm] <;> decide
 
 
+/-- Word-level closer for the `x = s2` `[s1, s1]`
+death with suffix oracle: non-badness of
+`[s1, s2, s1, s1, s2] ++ t'` from per-split suffix
+data on the remaining tail at entry `x'` (via
+`x2_tail_fold_of_suffix`). -/
+theorem notBadConfig_one_one_x2_tw_of_suffix (t' : List Sym)
+    (hz : ∀ z ∈ t', z ≠ s0)
+    (hsuf : ∀ (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+        (o1' o2' : Sym) (O'' : List Sym),
+      [s1, s2, s1, s1, s2] ++ t' = p' ++ y' :: x' :: t'' →
+      AliveFrom 0 p' →
+      dangerStep (p'.foldl dangerStep 0) y' = 3 →
+      (scanMids 0 p').map flipSym = o1' :: o2' :: O'' →
+      (∀ pre post, O'' = pre ++ post →
+        (pre.foldl dangerStep (dangerStep 1 (flipSym o2'))) ≠ 3) →
+      (x' = s1 ∧ t''.foldl dangerStep 1 ≠ 2) ∨
+        (x' = s2 ∧ t''.foldl dangerStep 2 ≠ 2)) :
+    ¬ BadConfig ([s1, s2, s1, s1, s2] ++ t') := by
+  apply notBadConfig_one_one_x2_tw t' hz
+  · intro p' y' x' t'' o1' o2' O'' hx1 hw halive hd houts hnohit
+    rcases hsuf p' y' x' t'' o1' o2' O'' hw halive hd houts hnohit with
+      ⟨-, h⟩ | ⟨hx2, -⟩
+    · exact h
+    · rw [hx1] at hx2
+      exact absurd hx2 (by decide)
+  · intro p' y' x' t'' o1' o2' O'' hx2 hw halive hd houts hnohit
+    rcases hsuf p' y' x' t'' o1' o2' O'' hw halive hd houts hnohit with
+      ⟨hx1, -⟩ | ⟨-, h⟩
+    · rw [hx2] at hx1
+      exact absurd hx1 (by decide)
+    · exact h
+
+
 end WilyCoyote.Solved
