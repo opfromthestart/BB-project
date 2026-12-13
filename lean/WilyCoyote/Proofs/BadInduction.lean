@@ -6189,4 +6189,152 @@ theorem tickWord_fp1_x2_prefix (t : List Sym) (hx : s2 ≠ s0) :
       = [s1, s1, s1] ++ ([s1, s1] ++ t) := h
     _ = [s1, s1, s1, s1, s1] ++ t := by simp [List.append_assoc]
 
+/-- `AliveFrom` is inherited by prefixes. -/
+theorem aliveFrom_take (a : Nat) (p : List Sym) (n : Nat)
+    (h : AliveFrom a p) : AliveFrom a (p.take n) := by
+  intro u y t hu
+  have hp_eq : p = u ++ y :: (t ++ p.drop n) := by
+    have h1 : p.take n ++ p.drop n = p := List.take_append_drop n p
+    rw [hu] at h1
+    calc p = (u ++ y :: t) ++ p.drop n := h1.symm
+      _ = u ++ y :: (t ++ p.drop n) := by simp [List.append_assoc]
+  exact h u y (t ++ p.drop n) hp_eq
+
+/-- The `[s1, s2, s1, s2]` prefix is not alive: it dies
+at its last cell. -/
+theorem not_aliveFrom_one_two_one_two :
+    ¬ AliveFrom 0 [s1, s2, s1, s2] := by
+  intro h
+  have hle := h [s1, s2, s1] s2 [] rfl
+  have e : dangerStep (([s1, s2, s1]).foldl dangerStep 0) s2 = 3 := rfl
+  omega
+
+/-- Word-level closer for the `x = s1` `[s1, s1]` death:
+the tick output `[s1, s2, s1, s2] ++ t` has a unique
+alive death split `p' = [s1, s2, s1]`, so non-badness
+reduces to the two head cases of `t`. -/
+theorem notBadConfig_one_one_x1_tw (t : List Sym)
+    (hz : ∀ z ∈ t, z ≠ s0)
+    (h1 : ∀ t', t = s1 :: t' → t'.foldl dangerStep 1 ≠ 2)
+    (h2 : ∀ t'', t = s2 :: t'' →
+      (([s1, s1, s1] ++ t'').foldl dangerStep 2) ≠ 2 ∨
+        ∃ u s, Kills s ∧ t'' = u ++ s) :
+    ¬ BadConfig ([s1, s2, s1, s2] ++ t) := by
+  rintro ⟨p, y, x, tt, o1, o2, O', hw, halive, hd, houts, -, hreg, hnkill⟩
+  have htake : p = ([s1, s2, s1, s2] ++ t).take p.length := by
+    rw [hw]
+    exact List.take_left.symm
+  have hdrop : y :: x :: tt = ([s1, s2, s1, s2] ++ t).drop p.length := by
+    rw [hw]
+    exact List.drop_left.symm
+  have hlen3 : p.length = 3 := by
+    by_cases hge : 4 ≤ p.length
+    · have hpre : AliveFrom 0 [s1, s2, s1, s2] := by
+        have h1 : AliveFrom 0 (([s1, s2, s1, s2] ++ t).take p.length) := by
+          rw [← htake]
+          exact halive
+        rw [List.take_append, List.take_of_length_le hge] at h1
+        exact aliveFrom_of_append_left 0 [s1, s2, s1, s2] _ h1
+      exact absurd hpre not_aliveFrom_one_two_one_two
+    · by_cases h3 : p.length = 3
+      · exact h3
+      · have hple2 : p.length ≤ 2 := by omega
+        have hcases : p.length = 0 ∨ p.length = 1 ∨ p.length = 2 := by omega
+        rcases hcases with h0 | h1' | h2'
+        · have hp0 : p = [] := by
+            rw [htake, h0]
+            rfl
+          subst hp0
+          have hy1 : y = s1 := by
+            have h0' : y :: x :: tt = s1 :: s2 :: s1 :: s2 :: t := hdrop
+            have := congrArg List.head? h0'
+            simpa using this
+          rw [hy1] at hd
+          have e : dangerStep 0 s1 = 1 := rfl
+          simp only [List.foldl_nil] at hd
+          rw [e] at hd
+          exact absurd hd (by decide)
+        · have hp1 : p = [s1] := by
+            rw [htake, h1']
+            rfl
+          subst hp1
+          have hy2 : y = s2 := by
+            have h1'' : y :: x :: tt = s2 :: s1 :: s2 :: t := hdrop
+            have := congrArg List.head? h1''
+            simpa using this
+          rw [hy2] at hd
+          have ef : ([s1]).foldl dangerStep 0 = 1 := rfl
+          rw [ef] at hd
+          have e : dangerStep 1 s2 = 1 := rfl
+          rw [e] at hd
+          exact absurd hd (by decide)
+        · have hp2 : p = [s1, s2] := by
+            rw [htake, h2']
+            rfl
+          subst hp2
+          have hy1 : y = s1 := by
+            have h2'' : y :: x :: tt = s1 :: s2 :: t := hdrop
+            have := congrArg List.head? h2''
+            simpa using this
+          rw [hy1] at hd
+          have ef : ([s1, s2]).foldl dangerStep 0 = 1 := rfl
+          rw [ef] at hd
+          have e : dangerStep 1 s1 = 2 := rfl
+          rw [e] at hd
+          exact absurd hd (by decide)
+  have hp3 : p = [s1, s2, s1] := by
+    rw [htake, hlen3]
+    rfl
+  subst hp3
+  have hdrop3 : y :: x :: tt = s2 :: t := hdrop
+  have hy2 : y = s2 := by
+    have := congrArg List.head? hdrop3
+    simpa using this
+  subst hy2
+  have hxtt : x :: tt = t := by
+    have := congrArg List.tail hdrop3
+    simpa using this
+  have houts2 : (scanMids 0 [s1, s2, s1]).map flipSym = [s2, s2, s1] := rfl
+  rw [houts2] at houts
+  simp only [List.cons.injEq] at houts
+  obtain ⟨-, ho2, hO'⟩ := houts
+  subst ho2
+  subst hO'
+  have hda : dangerStep 1 (flipSym s2) = 2 := rfl
+  have hscan : flipSym (scanLast (([s1, s2, s1]).foldl dangerStep 0) s2) = s1 := rfl
+  rw [hscan, hda] at hreg
+  cases t with
+  | nil =>
+    simp at hxtt
+  | cons c t' =>
+    simp only [List.cons.injEq] at hxtt
+    obtain ⟨hx, htt⟩ := hxtt
+    subst hx
+    subst htt
+    cases x with
+    | s0 =>
+      exact absurd rfl (hz s0 (by simp))
+    | s1 =>
+      have eflip : flipSym s1 = s2 := rfl
+      rw [eflip] at hreg
+      have hreg1 : ([s1, s1, s2] ++ tt).foldl dangerStep 2 =
+          tt.foldl dangerStep 1 := by
+        rw [List.foldl_append]
+        rfl
+      have hregform : ([s1] ++ [s1, s2] ++ tt).foldl dangerStep 2 =
+          ([s1, s1, s2] ++ tt).foldl dangerStep 2 := by
+        simp [List.append_assoc]
+      rw [hregform, hreg1] at hreg
+      exact absurd hreg (h1 tt rfl)
+    | s2 =>
+      have eflip : flipSym s2 = s1 := rfl
+      rw [eflip] at hreg
+      have hregform : ([s1] ++ [s1, s1] ++ tt).foldl dangerStep 2 =
+          ([s1, s1, s1] ++ tt).foldl dangerStep 2 := by
+        simp [List.append_assoc]
+      rw [hregform] at hreg
+      rcases h2 tt rfl with hne | hkill
+      · exact absurd hreg hne
+      · exact hnkill hkill
+
 end WilyCoyote.Solved
