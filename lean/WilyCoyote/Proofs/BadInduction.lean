@@ -7977,6 +7977,75 @@ theorem tickWord_ends4_of_deadcopy_tail3 (p : List Sym) (y x a b c : Sym)
     rw [hTw, hg]
 
 
+/-- Deadcopy tick with a length-3 tail ends
+with the flipped pair cell followed by the
+tail. -/
+theorem tickWord_ends_of_deadcopy_tail3_form (p : List Sym) (y x a b c : Sym)
+    (hz : ∀ z ∈ p ++ y :: x :: [a, b, c], z ≠ s0)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length) :
+    ∃ u, tickWord (p ++ y :: x :: [a, b, c]) = u ++ [flipSym x, a, b, c] := by
+  have hfoldle : p.foldl dangerStep 0 ≤ 2 :=
+    fold_le_two_of_alive p 0 (by omega) hp
+  have hy_ne : y ≠ s0 := hz y (by simp)
+  have hfold2 : p.foldl dangerStep 0 = 2 := by
+    have h0 : p.foldl dangerStep 0 = 0 ∨ p.foldl dangerStep 0 = 1 ∨
+        p.foldl dangerStep 0 = 2 := by omega
+    rcases h0 with h | h | h
+    · rw [h] at hd
+      cases y with
+      | s0 => exact absurd rfl hy_ne
+      | s1 => exact absurd hd (by decide)
+      | s2 => exact absurd hd (by decide)
+    · rw [h] at hd
+      cases y with
+      | s0 => exact absurd rfl hy_ne
+      | s1 => exact absurd hd (by decide)
+      | s2 => exact absurd hd (by decide)
+    · exact h
+  have hy2 : y = s2 := by
+    rw [hfold2] at hd
+    cases y with
+    | s0 => exact absurd rfl hy_ne
+    | s1 => exact absurd hd (by decide)
+    | s2 => rfl
+  have hz_p : ∀ z ∈ p, z ≠ s0 := by
+    intro z hzmem
+    exact hz z (by simp [hzmem])
+  obtain ⟨o1, o2, O', hO'⟩ : ∃ o1 o2 O',
+      (scanMids 0 p).map flipSym = o1 :: o2 :: O' := by
+    have h2 : 2 ≤ ((scanMids 0 p).map flipSym).length := by
+      have e1 : ((scanMids 0 p).map flipSym).length = p.length := by
+        simp only [List.length_map, scanMids_length (a := 0)]
+      omega
+    cases hsc : (scanMids 0 p).map flipSym with
+    | nil =>
+      rw [hsc] at h2
+      simp at h2
+    | cons o1 tl =>
+      cases tl with
+      | nil =>
+        rw [hsc] at h2
+        simp at h2
+      | cons o2 O' => exact ⟨o1, o2, O', rfl⟩
+  have hvisit : visitWord (p ++ y :: x :: [a, b, c]) =
+      (scanMids 0 p).map flipSym ++
+        [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x, a, b, c] := by
+    have e1 : visitWord (p ++ y :: x :: [a, b, c]) =
+        visitAux 0 (p ++ y :: x :: [a, b, c]) := rfl
+    rw [e1, visitAux_deadcopy_shape 0 p y x [a, b, c] hp hd]
+    simp only [List.append_assoc, List.cons_append, List.nil_append]
+  have hscan : flipSym (scanLast (p.foldl dangerStep 0) y) = s1 := by
+    rw [hfold2, hy2]
+    rfl
+  refine ⟨s1 :: flipSym o2 :: (O' ++ [s1]), ?_⟩
+  unfold tickWord
+  rw [hvisit, hO', hscan]
+  show cStep (o1 :: o2 :: (O' ++ [s1, flipSym x, a, b, c])) = _
+  show s1 :: flipSym o2 :: (O' ++ [s1, flipSym x, a, b, c]) = _
+  simp [List.append_assoc]
+
 theorem tickWord_last4Good_step_v2 (w : List Sym)
     (hz : ∀ z ∈ w, z ≠ s0)
     (hnd : ¬ Dangerous w)
@@ -8552,6 +8621,924 @@ theorem tickWord_last4Good_step_v2 (w : List Sym)
 every iterate safe and the three short-tail
 oracles, every iterate from step 1 ends in
 one of the six good blocks. -/
+theorem tickWord_last4Good_step_v3 (w : List Sym)
+    (hz : ∀ z ∈ w, z ≠ s0)
+    (hnd : ¬ Dangerous w)
+    (hlen : 7 ≤ w.length)
+    (hgood : (∃ u, w = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, w = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, w = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, w = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, w = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, w = u ++ [s1, s1, s1, s1]))
+    (ht1 : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+      w = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length ≠ 1)
+    (htbadTw : (∃ u, tickWord w = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s1, s1, s1, s1]))
+    (htbad0 : ∀ (p : List Sym) (y x : Sym),
+      w = p ++ y :: x :: [] → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      ¬ (∃ u, w = u ++ [s2, s1, s1, s1]) ∧
+      ¬ (∃ u, w = u ++ [s1, s2, s1, s1]) ∧
+      ¬ (∃ u, w = u ++ [s1, s1, s1, s1])) :
+    (∃ u, tickWord w = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s1, s1, s1, s1]) := by
+  have hwne : w ≠ [] := by
+    cases w with
+    | nil => simp at hlen
+    | cons c w' => simp
+  rcases visitAux_length_cases 0 w hwne with
+    h0 | h1 | h2 | hdie | hdc
+  · -- extending, fold 0
+    obtain ⟨halive, hfold, -⟩ := h0
+    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
+    have hds : dangerStep (u.foldl dangerStep 0) z = 0 := by
+      have e1 : w.foldl dangerStep 0 =
+          dangerStep (u.foldl dangerStep 0) z := by
+        rw [hu, List.foldl_append]
+        rfl
+      rw [hfold] at e1
+      exact e1.symm
+    have hulen : 4 ≤ u.length := by
+      have h := congrArg List.length hu
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hz' : ∀ c ∈ u ++ [z], c ≠ s0 := by
+      intro c hc
+      rw [← hu] at hc
+      exact hz c hc
+    have halive_u : AliveFrom 0 u :=
+      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold0 u z hz' halive_u hds hulen
+    rw [← hu] at hv
+    exact Or.inr (Or.inl ⟨v, hv⟩)
+  · -- extending, fold 1
+    obtain ⟨halive, hfold, -⟩ := h1
+    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
+    have hds : dangerStep (u.foldl dangerStep 0) z = 1 := by
+      have e1 : w.foldl dangerStep 0 =
+          dangerStep (u.foldl dangerStep 0) z := by
+        rw [hu, List.foldl_append]
+        rfl
+      rw [hfold] at e1
+      exact e1.symm
+    have hulen : 2 ≤ u.length := by
+      have h := congrArg List.length hu
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have halive_u : AliveFrom 0 u :=
+      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold1 u z halive_u hds hulen
+    rw [← hu] at hv
+    exact Or.inl ⟨v, hv⟩
+  · -- fold 2: dangerous, excluded
+    obtain ⟨-, hfold, -⟩ := h2
+    exact absurd hfold hnd
+  · -- die-at-end: handled by the new closer
+    obtain ⟨p, y, hw_eq, hp_al, hd3, -⟩ := hdie
+    have hp4 : 4 ≤ p.length := by
+      have h := congrArg List.length hw_eq
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hz' : ∀ c ∈ p ++ [y], c ≠ s0 := by
+      intro c hc
+      rw [← hw_eq] at hc
+      exact hz c hc
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_die_at_end p y hz' hp_al hd3 hp4
+    rw [← hw_eq] at hv
+    exact Or.inl ⟨v, hv⟩
+  · -- deadcopy: dispatch on tail length
+    obtain ⟨p, y, x, t, hw_eq, halive, hd3, -⟩ := hdc
+    have htne1 : t.length ≠ 1 := ht1 p y x t hw_eq halive hd3
+    have hdec : w = (p ++ [y, x]) ++ t := by
+      rw [hw_eq]
+      simp [List.append_assoc]
+    have hz' : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+      intro c hc
+      rw [← hw_eq] at hc
+      exact hz c hc
+    have hlen_eq : p.length + t.length + 2 = w.length := by
+      have h := congrArg List.length hw_eq
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hp2_of_le3 : t.length ≤ 3 → 2 ≤ p.length := by
+      intro ht_le
+      omega
+    rcases (by omega : t.length = 0 ∨ t.length = 2 ∨ t.length = 3 ∨ 4 ≤ t.length) with
+      ht0 | ht2 | ht3 | ht4len
+    · have ht_nil : t = [] := by
+        cases t with
+        | nil => rfl
+        | cons c t' => simp at ht0
+      subst ht_nil
+      have hp4 : 4 ≤ p.length := by
+        have h := congrArg List.length hw_eq
+        simp only [List.length_append, List.length_cons, List.length_nil] at h
+        omega
+      rcases hgood with hG | hG | hG | hG | hG | hG
+      · obtain ⟨U, hU⟩ := hG
+        have hx : x = s2 := by
+          have h2 : U ++ [s1, s1, s2, s2] = p ++ y :: x :: [] := by
+            rw [← hU, ← hw_eq]
+          have e := congrArg (fun l : List Sym => l.getLast?) h2
+          simp at e
+          exact e.symm ▸ rfl
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy_tail0 p y x hz' halive hd3 hp4 hx
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+      · obtain ⟨U, hU⟩ := hG
+        have hx : x = s2 := by
+          have h2 : U ++ [s2, s1, s2, s2] = p ++ y :: x :: [] := by
+            rw [← hU, ← hw_eq]
+          have e := congrArg (fun l : List Sym => l.getLast?) h2
+          simp at e
+          exact e.symm ▸ rfl
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy_tail0 p y x hz' halive hd3 hp4 hx
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+      · obtain ⟨U, hU⟩ := hG
+        exact absurd ⟨U, hU⟩ (htbad0 p y x hw_eq halive hd3).1
+      · obtain ⟨U, hU⟩ := hG
+        exact absurd ⟨U, hU⟩ (htbad0 p y x hw_eq halive hd3).2.1
+      · obtain ⟨U, hU⟩ := hG
+        have hx : x = s2 := by
+          have h2 : U ++ [s1, s2, s2, s2] = p ++ y :: x :: [] := by
+            rw [← hU, ← hw_eq]
+          have e := congrArg (fun l : List Sym => l.getLast?) h2
+          simp at e
+          exact e.symm ▸ rfl
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy_tail0 p y x hz' halive hd3 hp4 hx
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+      · obtain ⟨U, hU⟩ := hG
+        exact absurd ⟨U, hU⟩ (htbad0 p y x hw_eq halive hd3).2.2
+    · obtain ⟨a, b, ht_eq⟩ : ∃ a b, t = [a, b] := by
+        cases t with
+        | nil => simp at ht2
+        | cons a t' =>
+          cases t' with
+          | nil => simp at ht2
+          | cons b t'' =>
+            cases t'' with
+            | nil => exact ⟨a, b, rfl⟩
+            | cons c t''' => simp at ht2
+      subst ht_eq
+      rcases hgood with hG | hG | hG | hG | hG | hG
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s1 s1 s2 s2 p y x a b hU hw_eq
+        have hx : x = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s2, s2, s2] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hform)))))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s2 s1 s2 s2 p y x a b hU hw_eq
+        have hx : x = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s2, s2, s2] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hform)))))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s2 s1 s1 s1 p y x a b hU hw_eq
+        have hx : x = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s2, s1, s1] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inl hform)
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s1 s2 s1 s1 p y x a b hU hw_eq
+        have hx : x = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s1, s1, s1] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr hform)))))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s1 s2 s2 s2 p y x a b hU hw_eq
+        have hx : x = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s1, s2, s2] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inl hform)))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s1 s1 s1 s1 p y x a b hU hw_eq
+        have hx : x = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s2, s1, s1] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inl hform)
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+    · obtain ⟨a, b, c, ht_eq⟩ : ∃ a b c, t = [a, b, c] := by
+        cases t with
+        | nil => simp at ht3
+        | cons a t' =>
+          cases t' with
+          | nil => simp at ht3
+          | cons b t'' =>
+            cases t'' with
+            | nil => simp at ht3
+            | cons c t''' =>
+              cases t''' with
+              | nil => exact ⟨a, b, c, rfl⟩
+              | cons d t'''' => simp at ht3
+      subst ht_eq
+      rcases hgood with hG | hG | hG | hG | hG | hG
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s1 s1 s2 s2 p y x a b c hU hw_eq
+        have hx : x = s1 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s2 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s2 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        have hform : [flipSym x, a, b, c] = [s2, s1, s2, s2] := by simp [hx, ha, hb, hc, flipSym]
+        have hcloser := tickWord_ends4_of_deadcopy_tail3 p y x a b c hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inl hform))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s2 s1 s2 s2 p y x a b c hU hw_eq
+        have hx : x = s2 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s2 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s2 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        have hform : [flipSym x, a, b, c] = [s1, s1, s2, s2] := by simp [hx, ha, hb, hc, flipSym]
+        have hcloser := tickWord_ends4_of_deadcopy_tail3 p y x a b c hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inl hform)
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s2 s1 s1 s1 p y x a b c hU hw_eq
+        have hx : x = s2 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s1 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        have hform : [flipSym x, a, b, c] = [s1, s1, s1, s1] := by simp [hx, ha, hb, hc, flipSym]
+        have hcloser := tickWord_ends4_of_deadcopy_tail3 p y x a b c hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inr hform)))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s1 s2 s1 s1 p y x a b c hU hw_eq
+        have hx : x = s1 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s2 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s1 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        obtain ⟨v, hv⟩ := tickWord_ends_of_deadcopy_tail3_form p y x a b c hz' halive hd3 (hp2_of_le3 (by omega))
+        rw [← hw_eq, hx, ha, hb, hc] at hv
+        have hF : ∃ u, tickWord w = u ++ [s2, s2, s1, s1] := ⟨v, hv⟩
+        rcases htbadTw with ⟨u2, hu2⟩ | ⟨u2, hu2⟩ | ⟨u2, hu2⟩ | ⟨u2, hu2⟩ | ⟨u2, hu2⟩ | ⟨u2, hu2⟩
+        · have h2 : v ++ [s2, s2, s1, s1] = u2 ++ [s1, s1, s2, s2] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s1, s1] = u2 ++ [s2, s1, s2, s2] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s1, s1] = u2 ++ [s2, s1, s1, s1] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s1, s1] = u2 ++ [s1, s2, s1, s1] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s1, s1] = u2 ++ [s1, s2, s2, s2] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s1, s1] = u2 ++ [s1, s1, s1, s1] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s1 s2 s2 s2 p y x a b c hU hw_eq
+        have hx : x = s1 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s2 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s2 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s2 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        obtain ⟨v, hv⟩ := tickWord_ends_of_deadcopy_tail3_form p y x a b c hz' halive hd3 (hp2_of_le3 (by omega))
+        rw [← hw_eq, hx, ha, hb, hc] at hv
+        have hF : ∃ u, tickWord w = u ++ [s2, s2, s2, s2] := ⟨v, hv⟩
+        rcases htbadTw with ⟨u2, hu2⟩ | ⟨u2, hu2⟩ | ⟨u2, hu2⟩ | ⟨u2, hu2⟩ | ⟨u2, hu2⟩ | ⟨u2, hu2⟩
+        · have h2 : v ++ [s2, s2, s2, s2] = u2 ++ [s1, s1, s2, s2] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s2, s2] = u2 ++ [s2, s1, s2, s2] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s2, s2] = u2 ++ [s2, s1, s1, s1] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s2, s2] = u2 ++ [s1, s2, s1, s1] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s2, s2] = u2 ++ [s1, s2, s2, s2] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+        · have h2 : v ++ [s2, s2, s2, s2] = u2 ++ [s1, s1, s1, s1] := hv.symm.trans hu2
+          rw [List.append_eq_append_iff] at h2
+          rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+          · have hlen : as.length + 4 = 4 := by
+              have h := congrArg List.length has
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have has0 : as = [] := by
+              cases as with
+              | nil => rfl
+              | cons c0 as' => simp only [List.length_cons] at hlen; omega
+            subst has0
+            simp only [List.nil_append] at has
+            exact absurd has (by decide)
+          · have hlen : bs.length + 4 = 4 := by
+              have h := congrArg List.length hbs
+              simp only [List.length_append, List.length_cons, List.length_nil] at h
+              omega
+            have hbs0 : bs = [] := by
+              cases bs with
+              | nil => rfl
+              | cons c0 bs' => simp only [List.length_cons] at hlen; omega
+            subst hbs0
+            simp only [List.nil_append] at hbs
+            exact absurd hbs (by decide)
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s1 s1 s1 s1 p y x a b c hU hw_eq
+        have hx : x = s1 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s1 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        have hform : [flipSym x, a, b, c] = [s2, s1, s1, s1] := by simp [hx, ha, hb, hc, flipSym]
+        have hcloser := tickWord_ends4_of_deadcopy_tail3 p y x a b c hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inl hform)))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+    · -- |t| ≥ 4
+      rcases hgood with ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s1, s1, s2, s2] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s2 s2 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inl ⟨v, hv⟩
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s2, s1, s2, s2] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s2 s2 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inl ⟨v, hv⟩)
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s2, s1, s1, s1] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s1 s1 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s1, s2, s1, s1] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s1 s1 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s1, s2, s2, s2] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s2 s2 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s1, s1, s1, s1] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s1 s1 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+
+
+
+
+
+/-- Iterator last-4-good assembly (v2): with
+every iterate safe and the three short-tail
+oracles, every iterate from step 1 ends in
+one of the six good blocks. -/
+
+
 theorem tickIter_last4Good_of_oracles_v2
     (Hbad : ∀ n, ¬ BadConfig (tickIter n))
     (ht1 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
@@ -8672,6 +9659,8 @@ theorem not_good_of_tail0 (w : List Sym)
     rw [hy2] at hy1
     exact absurd hy1 (by decide)
   exact ⟨key s2 s1, key s1 s2, key s1 s1⟩
+
+
 
 
 end WilyCoyote.Solved
