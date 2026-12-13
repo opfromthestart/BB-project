@@ -7280,4 +7280,52 @@ theorem tickIter_last4Good_base :
     ∃ u, tickIter 1 = u ++ [s1, s1, s2, s2] := by
   exact ⟨[s1, s1, s2], by decide⟩
 
+/-- Iterates-level last-4 invariant from step
+lemma and oracles: every `tickIter n` (`n ≥ 1`)
+ends with one of the six good blocks, given
+global non-badness (safety), no die-at-end
+splits, and deadcopy tails of length `≥ 4`. -/
+theorem tickIter_last4Good_of_oracles
+    (Hbad : ∀ n, ¬ BadConfig (tickIter n))
+    (hnoDie : ∀ (n : Nat) (p : List Sym) (y : Sym),
+      tickIter n = p ++ [y] →
+      dangerStep (p.foldl dangerStep 0) y ≠ 3)
+    (ht4 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → 4 ≤ t.length) :
+    ∀ n, 1 ≤ n →
+      (∃ u, tickIter n = u ++ [s1, s1, s2, s2]) ∨
+        (∃ u, tickIter n = u ++ [s2, s1, s2, s2]) ∨
+        (∃ u, tickIter n = u ++ [s2, s1, s1, s1]) ∨
+        (∃ u, tickIter n = u ++ [s1, s2, s1, s1]) ∨
+        (∃ u, tickIter n = u ++ [s1, s2, s2, s2]) ∨
+        (∃ u, tickIter n = u ++ [s1, s1, s1, s1]) := by
+  have hsafe : ∀ k, ¬ Dangerous (tickIter k) :=
+    fun k => (tickIter_safe_of_notBad Hbad k).2.1
+  have key : ∀ k, (∃ u, tickIter (k + 1) = u ++ [s1, s1, s2, s2]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s2, s1, s2, s2]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s2, s1, s1, s1]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s1, s2, s1, s1]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s1, s2, s2, s2]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s1, s1, s1, s1]) := by
+    intro k
+    induction k with
+    | zero =>
+      exact Or.inl tickIter_last4Good_base
+    | succ k ih =>
+      have hsucc : tickIter (k + 2) = tickWord (tickIter (k + 1)) := rfl
+      rw [hsucc]
+      have hlen7 : 7 ≤ (tickIter (k + 1)).length :=
+        tickIter_length_ge_seven (k + 1) (by omega)
+          (fun j _ => hsafe j)
+      exact tickWord_last4Good_step (tickIter (k + 1))
+        (tickIter_zeroFree (k + 1)) (hsafe (k + 1)) (by omega) ih
+        (hnoDie (k + 1))
+        (fun p y x t hw hp hd => ht4 (k + 1) p y x t hw hp hd)
+  intro n hn
+  obtain ⟨k, hk⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+  rw [hk]
+  exact key k
+
+
 end WilyCoyote.Solved
