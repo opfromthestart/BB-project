@@ -11398,4 +11398,101 @@ theorem scanMids_drop_head (a : Nat) (w : List Sym) (j : Nat) (c : Sym)
   rfl
 
 
+
+/-- First two cells of a canonical split prefix:
+from `jAdjLive_init` the first two adjusted-live
+cells are `s1` and `flipSym (flipSym (scanMid
+(dangerStep 0 p0) p1))`, hence `scanMid
+(dangerStep 0 p0) p1`; a split prefix of length
+at least two inherits them. -/
+theorem split_pre_take_two (p pre : List Sym) (z : Sym) (post : List Sym)
+    (p0 p1 : Sym) (rest : List Sym) (hp : p = p0 :: p1 :: rest)
+    (hA : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ z :: post)
+    (hlen2 : 2 ≤ pre.length) :
+    pre.take 2 = [s1, scanMid (dangerStep 0 p0) p1] := by
+  have hAform : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p =
+      s1 :: flipSym (flipSym (scanMid (dangerStep 0 p0) p1)) ::
+        (scanMids (dangerStep (dangerStep 0 p0) p1) rest).map flipSym := by
+    rw [hp]
+    exact jAdjLive_init p0 p1 rest
+  have hff : flipSym (flipSym (scanMid (dangerStep 0 p0) p1)) =
+      scanMid (dangerStep 0 p0) p1 := by
+    cases scanMid (dangerStep 0 p0) p1 <;> rfl
+  rw [hff] at hAform
+  have htake : (pre ++ z :: post).take 2 = pre.take 2 :=
+    List.take_append_of_le_length (by omega)
+  rw [← htake, ← hA, hAform]
+  rfl
+
+/-- A word of length at least two with a known
+first two cells has that cons-cons form. -/
+theorem eq_cons_cons_of_take_two (pre : List Sym) (c0 c1 : Sym)
+    (h : pre.take 2 = [c0, c1]) (hlen : 2 ≤ pre.length) :
+    ∃ r, pre = c0 :: c1 :: r := by
+  cases pre with
+  | nil =>
+    simp only [List.length_nil] at hlen
+    omega
+  | cons d0 pre1 =>
+    cases pre1 with
+    | nil =>
+      simp only [List.length_cons, List.length_nil] at hlen
+      omega
+    | cons d1 pre2 =>
+      have hh : ([d0, d1] : List Sym) = [c0, c1] := h
+      simp only [List.cons.injEq] at hh
+      obtain ⟨h0, h1, -⟩ := hh
+      exact ⟨pre2, by rw [h0, h1]⟩
+
+/-- `A[1] = s2` branch, discharged: if the
+canonical split prefix begins `[s1, s2]`, then
+the entry into the region tail is `3`. Chain:
+`s1 :: s2 :: u` is pattern-ful
+(`pattern_ful_of_pre_one_two`), hence
+`3 ≤ pre.length` (`three_le_length_of_pattern_ful_fold_two`),
+hence `pre` begins `[s1, s2, s2]`
+(`prefix_three_of_jAdjLive`), and the pattern-ful
+computation gives `fOp = 3` and a dead entry
+(`entryp_three_of_pattern_ful_one_two_two`). -/
+theorem entryp_three_of_split_A1_s2 (p pre : List Sym) (z x' : Sym)
+    (post : List Sym) (o1 o2 : Sym) (O' : List Sym)
+    (hz : ∀ c ∈ p, c ≠ s0) (halive : AliveFrom 0 p)
+    (halivepre : AliveFrom 0 pre)
+    (hA : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ z :: post)
+    (hA1s2 : ∃ u, pre = s1 :: s2 :: u)
+    (hdeath : dangerStep (pre.foldl dangerStep 0) z = 3)
+    (hO : (scanMids 0 pre).map flipSym = o1 :: o2 :: O') :
+    (O' ++ [flipSym (scanLast (pre.foldl dangerStep 0) z), flipSym x']).foldl
+      dangerStep (dangerStep 1 (flipSym o2)) = 3 := by
+  have hzpreA : ∀ c ∈ pre ++ z :: post, c ≠ s0 := by
+    intro c hc
+    have hmem : c ∈ jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p := by
+      rw [hA]
+      exact hc
+    exact hz_jAdjLive _ _ hz c hmem
+  have hzpre : ∀ c ∈ pre, c ≠ s0 := by
+    intro c hc
+    exact hzpreA c (List.mem_append_left _ hc)
+  obtain ⟨hpf, hz2⟩ :=
+    fold_two_and_z_s2_of_split_death pre z post hzpreA halivepre hdeath
+  have hd3 : (adRun 0 0 pre).2 = 3 := pattern_ful_of_pre_one_two pre hA1s2
+  have hlen3 : 3 ≤ pre.length :=
+    three_le_length_of_pattern_ful_fold_two pre hzpre halivepre hd3 hpf
+  obtain ⟨r, hr⟩ :=
+    prefix_three_of_jAdjLive p pre z post _ rfl hA hlen3 hz halive hA1s2
+  have hrc : pre = s1 :: s2 :: s2 :: r := hr
+  have hpf' : ([s1, s2, s2] ++ r).foldl dangerStep 0 = 2 := by
+    show (s1 :: s2 :: s2 :: r).foldl dangerStep 0 = 2
+    rw [← hrc]
+    exact hpf
+  have hO' : (scanMids 0 ([s1, s2, s2] ++ r)).map flipSym = o1 :: o2 :: O' := by
+    show (scanMids 0 (s1 :: s2 :: s2 :: r)).map flipSym = o1 :: o2 :: O'
+    rw [← hrc]
+    exact hO
+  have hentry := entryp_three_of_pattern_ful_one_two_two r z x' o1 o2 O' hpf' hz2 hO'
+  rw [hrc]
+  exact hentry
+
+
+
 end WilyCoyote.Solved
