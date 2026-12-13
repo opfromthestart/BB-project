@@ -1127,4 +1127,42 @@ theorem badConfig_fp1_nohit_witness (x : Sym) (t : List Sym)
       rw [hfold, hz'] at hmiss
       exact hmiss hd'
 
+/-- The first two adjusted outputs over `[s1, s1, s1] ++ bs` are
+concrete (`[s1, s2]`), so the witness region start state is
+`dangerStep 1 (flipSym s2) = 1` regardless of `bs`. -/
+theorem outs_prefix_one_one_one (bs : List Sym) :
+    ∃ O'', (scanMids 0 ([s1, s1, s1] ++ bs)).map flipSym =
+      s2 :: s1 :: O'' := by
+  have h : (scanMids 0 ([s1, s1, s1] ++ bs)).map flipSym =
+      (scanMids 0 [s1, s1, s1]).map flipSym ++
+        (scanMids (List.foldl dangerStep 0 [s1, s1, s1]) bs).map flipSym := by
+    rw [scanMids_append, List.map_append]
+  have hbase : (scanMids 0 [s1, s1, s1]).map flipSym = [s2, s1, s2] := by
+    decide
+  rw [hbase] at h
+  exact ⟨s2 :: (scanMids (List.foldl dangerStep 0 [s1, s1, s1]) bs).map
+    flipSym, by rw [h]; rfl⟩
+
+/-- Conditional fp1 no-hit closer: if no decomposition of the
+block `B = [s1, flipSym x] ++ t` carries a witness region fold
+ending at 2 with a kill-free tail, the tick output is not bad.
+(The orbit satisfies this by the level-2 fold invariant.) -/
+theorem not_badConfig_tickWord_fp1_nohit_of_cond (x : Sym) (t : List Sym)
+    (hx : x ≠ s0)
+    (hwit : ∀ bs y'' x'' t'' o1 o2 O'',
+      [s1, flipSym x] ++ t = bs ++ y'' :: x'' :: t'' →
+      (scanMids 0 ([s1, s1, s1] ++ bs)).map flipSym = o1 :: o2 :: O'' →
+      ((O'' ++
+        [flipSym (scanLast (([s1, s1, s1] ++ bs).foldl dangerStep 0) y''),
+         flipSym x''] ++ t'').foldl dangerStep
+        (dangerStep 1 (flipSym o2))) = 2 →
+      (∃ u s, Kills s ∧ t'' = u ++ s)) :
+    ¬ BadConfig (tickWord ([s1, s2, s1] ++ s2 :: x :: t)) := by
+  intro hbad
+  have hshape := tickWord_fp1_nohit_shape x t hx
+  rw [hshape] at hbad
+  obtain ⟨bs, y'', x'', t'', o1, o2, O'', hB, hO, hreg, hnokill⟩ :=
+    badConfig_fp1_nohit_witness x t hbad
+  exact hnokill (hwit bs y'' x'' t'' o1 o2 O'' hB hO hreg)
+
 end WilyCoyote.Solved
