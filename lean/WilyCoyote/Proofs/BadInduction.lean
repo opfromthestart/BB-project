@@ -7272,6 +7272,81 @@ theorem tickWord_ends4_of_die_at_end (p : List Sym) (y : Sym)
   simp [List.append_assoc]
 
 
+/-- Two decompositions of `w`: with a
+good-block ending and a length-3 tail, the
+tail cells equal the ending block cells. -/
+theorem short_cells_eq_tail3 (w U : List Sym) (g1 g2 g3 g4 : Sym)
+    (p : List Sym) (y x a b c : Sym)
+    (hw : w = U ++ [g1, g2, g3, g4])
+    (hw_eq : w = p ++ y :: x :: [a, b, c]) :
+    [x, a, b, c] = [g1, g2, g3, g4] := by
+  have h2 : U ++ [g1, g2, g3, g4] = p ++ [y, x, a, b, c] := by
+    rw [← hw, ← hw_eq]
+  rw [List.append_eq_append_iff] at h2
+  rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+  · have hlen : as.length + 5 = 4 := by
+      have h := congrArg List.length has
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    omega
+  · have hlen : bs.length + 4 = 5 := by
+      have h := congrArg List.length hbs
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    obtain ⟨c0, rfl⟩ : ∃ c0, bs = [c0] := by
+      cases bs with
+      | nil => simp at hlen
+      | cons c0 bs' =>
+        cases bs' with
+        | nil => exact ⟨c0, rfl⟩
+        | cons c1 bs'' => simp at hlen
+    simp only [List.cons_append] at hbs
+    exact (List.cons.inj hbs).2
+
+/-- Two decompositions of `w`: with a
+good-block ending and a length-2 tail, the
+tail cells sit at positions 2–4 of the block
+(or the block sits inside the tail prefix). -/
+theorem short_cells_eq_tail2 (w U : List Sym) (g1 g2 g3 g4 : Sym)
+    (p : List Sym) (y x a b : Sym)
+    (hw : w = U ++ [g1, g2, g3, g4])
+    (hw_eq : w = p ++ y :: x :: [a, b]) :
+    ([x, a, b] = [g2, g3, g4]) ∨ ([y, x, a, b] = [g1, g2, g3, g4]) := by
+  have h2 : U ++ [g1, g2, g3, g4] = p ++ [y, x, a, b] := by
+    rw [← hw, ← hw_eq]
+  rw [List.append_eq_append_iff] at h2
+  rcases h2 with ⟨as, -, has⟩ | ⟨bs, -, hbs⟩
+  · left
+    have hlen : as.length + 4 = 4 := by
+      have h := congrArg List.length has
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have has0 : as = [] := by
+      cases as with
+      | nil => rfl
+      | cons c as' =>
+        simp only [List.length_cons] at hlen
+        omega
+    subst has0
+    simp only [List.nil_append] at has
+    have e := congrArg (fun l : List Sym => l.drop 1) has
+    simp only [List.drop] at e
+    exact e.symm
+  · right
+    have hlen : bs.length + 4 = 4 := by
+      have h := congrArg List.length hbs
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hbs0 : bs = [] := by
+      cases bs with
+      | nil => rfl
+      | cons c bs' =>
+        simp only [List.length_cons] at hlen
+        omega
+    subst hbs0
+    simp only [List.nil_append] at hbs
+    exact hbs
+
 /-- Last-4 step lemma (deadcopy with long tail and
 extending cases): if `w` ends with one of the six
 good blocks, is safe, long, zero-free, has no
@@ -7740,11 +7815,15 @@ theorem tickWord_ends4_of_deadcopy_tail2 (p : List Sym) (y x a b : Sym)
     (hgood : [s1, flipSym x, a, b] = [s1, s2, s1, s1] ∨
       [s1, flipSym x, a, b] = [s2, s1, s1, s1] ∨
       [s1, flipSym x, a, b] = [s1, s1, s2, s2] ∨
-      [s1, flipSym x, a, b] = [s2, s1, s2, s2]) :
+      [s1, flipSym x, a, b] = [s2, s1, s2, s2] ∨
+      [s1, flipSym x, a, b] = [s1, s2, s2, s2] ∨
+      [s1, flipSym x, a, b] = [s1, s1, s1, s1]) :
     (∃ u, tickWord (p ++ y :: x :: [a, b]) = u ++ [s1, s1, s2, s2]) ∨
       (∃ u, tickWord (p ++ y :: x :: [a, b]) = u ++ [s2, s1, s2, s2]) ∨
       (∃ u, tickWord (p ++ y :: x :: [a, b]) = u ++ [s2, s1, s1, s1]) ∨
-      (∃ u, tickWord (p ++ y :: x :: [a, b]) = u ++ [s1, s2, s1, s1]) := by
+      (∃ u, tickWord (p ++ y :: x :: [a, b]) = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, tickWord (p ++ y :: x :: [a, b]) = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, tickWord (p ++ y :: x :: [a, b]) = u ++ [s1, s1, s1, s1]) := by
   have hfoldle : p.foldl dangerStep 0 ≤ 2 :=
     fold_le_two_of_alive p 0 (by omega) hp
   have hy_ne : y ≠ s0 := hz y (by simp)
@@ -7806,20 +7885,13 @@ theorem tickWord_ends4_of_deadcopy_tail2 (p : List Sym) (y x a b : Sym)
     show cStep (o1 :: o2 :: (O' ++ [s1, flipSym x, a, b])) = _
     show s1 :: flipSym o2 :: (O' ++ [s1, flipSym x, a, b]) = _
     simp [List.append_assoc]
-  rcases hgood with hg | hg | hg | hg
-  · have hs := congrArg (fun l => l) hg
-    refine Or.inr (Or.inr (Or.inr ⟨s1 :: flipSym o2 :: O', ?_⟩))
-    rw [hTw, hg]
-  · refine Or.inr (Or.inr (Or.inl ⟨s1 :: flipSym o2 :: O', ?_⟩))
-    rw [hTw, hg]
-  · refine Or.inl ⟨s1 :: flipSym o2 :: O', ?_⟩
-    rw [hTw, hg]
-  · refine Or.inr (Or.inl ⟨s1 :: flipSym o2 :: O', ?_⟩)
-    rw [hTw, hg]
-
-/-- Short-tail deadcopy closer, `|t| = 3`: if
-`[flipSym x, a, b, c]` is one of the listed
-good endings, the successor ends with it. -/
+  rcases hgood with hg | hg | hg | hg | hg | hg
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨s1 :: flipSym o2 :: O', by rw [hTw, hg]⟩)))
+  · exact Or.inr (Or.inr (Or.inl ⟨s1 :: flipSym o2 :: O', by rw [hTw, hg]⟩))
+  · exact Or.inl ⟨s1 :: flipSym o2 :: O', by rw [hTw, hg]⟩
+  · exact Or.inr (Or.inl ⟨s1 :: flipSym o2 :: O', by rw [hTw, hg]⟩)
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨s1 :: flipSym o2 :: O', by rw [hTw, hg]⟩))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨s1 :: flipSym o2 :: O', by rw [hTw, hg]⟩))))
 theorem tickWord_ends4_of_deadcopy_tail3 (p : List Sym) (y x a b c : Sym)
     (hz : ∀ z ∈ p ++ y :: x :: [a, b, c], z ≠ s0)
     (hp : AliveFrom 0 p)
@@ -7903,6 +7975,633 @@ theorem tickWord_ends4_of_deadcopy_tail3 (p : List Sym) (y x a b c : Sym)
     rw [hTw, hg]
   · refine Or.inr (Or.inr (Or.inr ⟨s1 :: flipSym o2 :: (O' ++ [s1]), ?_⟩))
     rw [hTw, hg]
+
+
+theorem tickWord_last4Good_step_v2 (w : List Sym)
+    (hz : ∀ z ∈ w, z ≠ s0)
+    (hnd : ¬ Dangerous w)
+    (hlen : 7 ≤ w.length)
+    (hgood : (∃ u, w = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, w = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, w = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, w = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, w = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, w = u ++ [s1, s1, s1, s1]))
+    (ht1 : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+      w = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length ≠ 1)
+    (htbad : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+      w = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 3 →
+      ¬ (∃ u, w = u ++ [s1, s2, s1, s1]) ∧
+      ¬ (∃ u, w = u ++ [s1, s2, s2, s2]))
+    (htbad0 : ∀ (p : List Sym) (y x : Sym),
+      w = p ++ y :: x :: [] → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      ¬ (∃ u, w = u ++ [s2, s1, s1, s1]) ∧
+      ¬ (∃ u, w = u ++ [s1, s2, s1, s1]) ∧
+      ¬ (∃ u, w = u ++ [s1, s1, s1, s1])) :
+    (∃ u, tickWord w = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s2, s1, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, tickWord w = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, tickWord w = u ++ [s1, s1, s1, s1]) := by
+  have hwne : w ≠ [] := by
+    cases w with
+    | nil => simp at hlen
+    | cons c w' => simp
+  rcases visitAux_length_cases 0 w hwne with
+    h0 | h1 | h2 | hdie | hdc
+  · -- extending, fold 0
+    obtain ⟨halive, hfold, -⟩ := h0
+    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
+    have hds : dangerStep (u.foldl dangerStep 0) z = 0 := by
+      have e1 : w.foldl dangerStep 0 =
+          dangerStep (u.foldl dangerStep 0) z := by
+        rw [hu, List.foldl_append]
+        rfl
+      rw [hfold] at e1
+      exact e1.symm
+    have hulen : 4 ≤ u.length := by
+      have h := congrArg List.length hu
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hz' : ∀ c ∈ u ++ [z], c ≠ s0 := by
+      intro c hc
+      rw [← hu] at hc
+      exact hz c hc
+    have halive_u : AliveFrom 0 u :=
+      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold0 u z hz' halive_u hds hulen
+    rw [← hu] at hv
+    exact Or.inr (Or.inl ⟨v, hv⟩)
+  · -- extending, fold 1
+    obtain ⟨halive, hfold, -⟩ := h1
+    obtain ⟨u, z, hu⟩ := exists_append_singleton w hwne
+    have hds : dangerStep (u.foldl dangerStep 0) z = 1 := by
+      have e1 : w.foldl dangerStep 0 =
+          dangerStep (u.foldl dangerStep 0) z := by
+        rw [hu, List.foldl_append]
+        rfl
+      rw [hfold] at e1
+      exact e1.symm
+    have hulen : 2 ≤ u.length := by
+      have h := congrArg List.length hu
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have halive_u : AliveFrom 0 u :=
+      aliveFrom_of_append_left 0 u [z] (by rw [← hu]; exact halive)
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_extending_fold1 u z halive_u hds hulen
+    rw [← hu] at hv
+    exact Or.inl ⟨v, hv⟩
+  · -- fold 2: dangerous, excluded
+    obtain ⟨-, hfold, -⟩ := h2
+    exact absurd hfold hnd
+  · -- die-at-end: handled by the new closer
+    obtain ⟨p, y, hw_eq, hp_al, hd3, -⟩ := hdie
+    have hp4 : 4 ≤ p.length := by
+      have h := congrArg List.length hw_eq
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hz' : ∀ c ∈ p ++ [y], c ≠ s0 := by
+      intro c hc
+      rw [← hw_eq] at hc
+      exact hz c hc
+    obtain ⟨v, hv⟩ := tickWord_ends4_of_die_at_end p y hz' hp_al hd3 hp4
+    rw [← hw_eq] at hv
+    exact Or.inl ⟨v, hv⟩
+  · -- deadcopy: dispatch on tail length
+    obtain ⟨p, y, x, t, hw_eq, halive, hd3, -⟩ := hdc
+    have htne1 : t.length ≠ 1 := ht1 p y x t hw_eq halive hd3
+    have hdec : w = (p ++ [y, x]) ++ t := by
+      rw [hw_eq]
+      simp [List.append_assoc]
+    have hz' : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+      intro c hc
+      rw [← hw_eq] at hc
+      exact hz c hc
+    have hlen_eq : p.length + t.length + 2 = w.length := by
+      have h := congrArg List.length hw_eq
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      omega
+    have hp2_of_le3 : t.length ≤ 3 → 2 ≤ p.length := by
+      intro ht_le
+      omega
+    rcases (by omega : t.length = 0 ∨ t.length = 2 ∨ t.length = 3 ∨ 4 ≤ t.length) with
+      ht0 | ht2 | ht3 | ht4len
+    · have ht_nil : t = [] := by
+        cases t with
+        | nil => rfl
+        | cons c t' => simp at ht0
+      subst ht_nil
+      have hp4 : 4 ≤ p.length := by
+        have h := congrArg List.length hw_eq
+        simp only [List.length_append, List.length_cons, List.length_nil] at h
+        omega
+      rcases hgood with hG | hG | hG | hG | hG | hG
+      · obtain ⟨U, hU⟩ := hG
+        have hx : x = s2 := by
+          have h2 : U ++ [s1, s1, s2, s2] = p ++ y :: x :: [] := by
+            rw [← hU, ← hw_eq]
+          have e := congrArg (fun l : List Sym => l.getLast?) h2
+          simp at e
+          exact e.symm ▸ rfl
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy_tail0 p y x hz' halive hd3 hp4 hx
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+      · obtain ⟨U, hU⟩ := hG
+        have hx : x = s2 := by
+          have h2 : U ++ [s2, s1, s2, s2] = p ++ y :: x :: [] := by
+            rw [← hU, ← hw_eq]
+          have e := congrArg (fun l : List Sym => l.getLast?) h2
+          simp at e
+          exact e.symm ▸ rfl
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy_tail0 p y x hz' halive hd3 hp4 hx
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+      · obtain ⟨U, hU⟩ := hG
+        exact absurd ⟨U, hU⟩ (htbad0 p y x hw_eq halive hd3).1
+      · obtain ⟨U, hU⟩ := hG
+        exact absurd ⟨U, hU⟩ (htbad0 p y x hw_eq halive hd3).2.1
+      · obtain ⟨U, hU⟩ := hG
+        have hx : x = s2 := by
+          have h2 : U ++ [s1, s2, s2, s2] = p ++ y :: x :: [] := by
+            rw [← hU, ← hw_eq]
+          have e := congrArg (fun l : List Sym => l.getLast?) h2
+          simp at e
+          exact e.symm ▸ rfl
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy_tail0 p y x hz' halive hd3 hp4 hx
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+      · obtain ⟨U, hU⟩ := hG
+        exact absurd ⟨U, hU⟩ (htbad0 p y x hw_eq halive hd3).2.2
+    · obtain ⟨a, b, ht_eq⟩ : ∃ a b, t = [a, b] := by
+        cases t with
+        | nil => simp at ht2
+        | cons a t' =>
+          cases t' with
+          | nil => simp at ht2
+          | cons b t'' =>
+            cases t'' with
+            | nil => exact ⟨a, b, rfl⟩
+            | cons c t''' => simp at ht2
+      subst ht_eq
+      rcases hgood with hG | hG | hG | hG | hG | hG
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s1 s1 s2 s2 p y x a b hU hw_eq
+        have hx : x = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s2, s2, s2] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hform)))))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s2 s1 s2 s2 p y x a b hU hw_eq
+        have hx : x = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s2, s2, s2] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hform)))))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s2 s1 s1 s1 p y x a b hU hw_eq
+        have hx : x = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s2, s1, s1] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inl hform)
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s1 s2 s1 s1 p y x a b hU hw_eq
+        have hx : x = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s1, s1, s1] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr hform)))))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s1 s2 s2 s2 p y x a b hU hw_eq
+        have hx : x = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s2 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s1, s2, s2] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inl hform)))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_or := short_cells_eq_tail2 w U s1 s1 s1 s1 p y x a b hU hw_eq
+        have hx : x = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+        have ha : a = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => (l.drop 1).head?) h
+            simp at e
+            exact e ▸ rfl
+          · have e := congrArg (fun l : List Sym => (l.drop 2).head?) h
+            simp at e
+            exact e ▸ rfl
+        have hb : b = s1 := by
+          rcases hform_or with h | h
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+          · have e := congrArg (fun l : List Sym => l.getLast?) h
+            simp at e
+            exact e.symm ▸ rfl
+        have hform : [s1, flipSym x, a, b] = [s1, s2, s1, s1] := by
+          rw [hx, ha, hb]
+          rfl
+        have hcloser := tickWord_ends4_of_deadcopy_tail2 p y x a b hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inl hform)
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+    · obtain ⟨a, b, c, ht_eq⟩ : ∃ a b c, t = [a, b, c] := by
+        cases t with
+        | nil => simp at ht3
+        | cons a t' =>
+          cases t' with
+          | nil => simp at ht3
+          | cons b t'' =>
+            cases t'' with
+            | nil => simp at ht3
+            | cons c t''' =>
+              cases t''' with
+              | nil => exact ⟨a, b, c, rfl⟩
+              | cons d t'''' => simp at ht3
+      subst ht_eq
+      rcases hgood with hG | hG | hG | hG | hG | hG
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s1 s1 s2 s2 p y x a b c hU hw_eq
+        have hx : x = s1 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s2 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s2 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        have hform : [flipSym x, a, b, c] = [s2, s1, s2, s2] := by simp [hx, ha, hb, hc, flipSym]
+        have hcloser := tickWord_ends4_of_deadcopy_tail3 p y x a b c hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inl hform))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s2 s1 s2 s2 p y x a b c hU hw_eq
+        have hx : x = s2 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s2 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s2 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        have hform : [flipSym x, a, b, c] = [s1, s1, s2, s2] := by simp [hx, ha, hb, hc, flipSym]
+        have hcloser := tickWord_ends4_of_deadcopy_tail3 p y x a b c hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inl hform)
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s2 s1 s1 s1 p y x a b c hU hw_eq
+        have hx : x = s2 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s1 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        have hform : [flipSym x, a, b, c] = [s1, s1, s1, s1] := by simp [hx, ha, hb, hc, flipSym]
+        have hcloser := tickWord_ends4_of_deadcopy_tail3 p y x a b c hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inr hform)))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+      · obtain ⟨U, hU⟩ := hG
+        exact absurd ⟨U, hU⟩ (htbad p y x [a, b, c] hw_eq halive hd3 ht3).1
+      · obtain ⟨U, hU⟩ := hG
+        exact absurd ⟨U, hU⟩ (htbad p y x [a, b, c] hw_eq halive hd3 ht3).2
+      · obtain ⟨U, hU⟩ := hG
+        have hform_eq := short_cells_eq_tail3 w U s1 s1 s1 s1 p y x a b c hU hw_eq
+        have hx : x = s1 := by
+          have e := congrArg (fun l : List Sym => l.head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have ha : a = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 1).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hb : b = s1 := by
+          have e := congrArg (fun l : List Sym => (l.drop 2).head?) hform_eq
+          simp at e
+          exact e ▸ rfl
+        have hc : c = s1 := by
+          have e := congrArg (fun l : List Sym => l.getLast?) hform_eq
+          simp at e
+          exact e.symm ▸ rfl
+        have hform : [flipSym x, a, b, c] = [s2, s1, s1, s1] := by simp [hx, ha, hb, hc, flipSym]
+        have hcloser := tickWord_ends4_of_deadcopy_tail3 p y x a b c hz' halive hd3 (hp2_of_le3 (by omega)) (Or.inr (Or.inr (Or.inl hform)))
+        rw [← hw_eq] at hcloser
+        rcases hcloser with ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩ | ⟨v, hv⟩
+        · exact Or.inl ⟨v, hv⟩
+        · exact Or.inr (Or.inl ⟨v, hv⟩)
+        · exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+    · -- |t| ≥ 4
+      rcases hgood with ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩ | ⟨U, hU⟩
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s1, s1, s2, s2] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s2 s2 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inl ⟨v, hv⟩
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s2, s1, s2, s2] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s2 s2 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inl ⟨v, hv⟩)
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s2, s1, s1, s1] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s2 s1 s1 s1 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inl ⟨v, hv⟩))
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s1, s2, s1, s1] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s1 s1 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩)))
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s1, s2, s2, s2] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s2 s2 s2 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, hv⟩))))
+      · obtain ⟨t0, ht0⟩ := exists_append_of_append_suffix w (p ++ [y, x]) t
+          [s1, s1, s1, s1] U hU hdec ht4len (by rfl)
+        subst ht0
+        obtain ⟨v, hv⟩ := tickWord_ends4_of_deadcopy p y x s1 s1 s1 s1 t0
+          halive hd3
+        rw [← hw_eq] at hv
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
+
+
+
+
+
+/-- Iterator last-4-good assembly (v2): with
+every iterate safe and the three short-tail
+oracles, every iterate from step 1 ends in
+one of the six good blocks. -/
+theorem tickIter_last4Good_of_oracles_v2
+    (Hbad : ∀ n, ¬ BadConfig (tickIter n))
+    (ht1 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length ≠ 1)
+    (htbad : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → t.length = 3 →
+      ¬ (∃ u, tickIter n = u ++ [s1, s2, s1, s1]) ∧
+      ¬ (∃ u, tickIter n = u ++ [s1, s2, s2, s2]))
+    (htbad0 : ∀ (n : Nat) (p : List Sym) (y x : Sym),
+      tickIter n = p ++ y :: x :: [] → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      ¬ (∃ u, tickIter n = u ++ [s2, s1, s1, s1]) ∧
+      ¬ (∃ u, tickIter n = u ++ [s1, s2, s1, s1]) ∧
+      ¬ (∃ u, tickIter n = u ++ [s1, s1, s1, s1])) :
+    ∀ n, 1 ≤ n →
+      (∃ u, tickIter n = u ++ [s1, s1, s2, s2]) ∨
+        (∃ u, tickIter n = u ++ [s2, s1, s2, s2]) ∨
+        (∃ u, tickIter n = u ++ [s2, s1, s1, s1]) ∨
+        (∃ u, tickIter n = u ++ [s1, s2, s1, s1]) ∨
+        (∃ u, tickIter n = u ++ [s1, s2, s2, s2]) ∨
+        (∃ u, tickIter n = u ++ [s1, s1, s1, s1]) := by
+  have hsafe : ∀ k, ¬ Dangerous (tickIter k) :=
+    fun k => (tickIter_safe_of_notBad Hbad k).2.1
+  have key : ∀ k, (∃ u, tickIter (k + 1) = u ++ [s1, s1, s2, s2]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s2, s1, s2, s2]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s2, s1, s1, s1]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s1, s2, s1, s1]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s1, s2, s2, s2]) ∨
+        (∃ u, tickIter (k + 1) = u ++ [s1, s1, s1, s1]) := by
+    intro k
+    induction k with
+    | zero =>
+      exact Or.inl tickIter_last4Good_base
+    | succ k ih =>
+      have hsucc : tickIter (k + 2) = tickWord (tickIter (k + 1)) := rfl
+      rw [hsucc]
+      have hlen7 : 7 ≤ (tickIter (k + 1)).length :=
+        tickIter_length_ge_seven (k + 1) (by omega)
+          (fun j _ => hsafe j)
+      exact tickWord_last4Good_step_v2 (tickIter (k + 1))
+        (tickIter_zeroFree (k + 1)) (hsafe (k + 1)) hlen7 ih
+        (fun p y x t hw hp hd => ht1 (k + 1) p y x t hw hp hd)
+        (fun p y x t hw hp hd h3 => htbad (k + 1) p y x t hw hp hd h3)
+        (fun p y x hw hp hd => htbad0 (k + 1) p y x hw hp hd)
+  intro n hn
+  obtain ⟨k, hk⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+  rw [hk]
+  exact key k
 
 
 end WilyCoyote.Solved
