@@ -11495,4 +11495,239 @@ theorem entryp_three_of_split_A1_s2 (p pre : List Sym) (z x' : Sym)
 
 
 
+
+/-- `jAdjLive` from the initial state decomposes into
+its two special first cells plus the tail of the
+plain scan outputs: only the first two cells of the
+adjusted-live word differ from
+`(scanMids 0 p).map flipSym`, and from index `2`
+onward the two agree. -/
+theorem adjLive_two_cells_append (p0 p1 : Sym) (rest : List Sym) :
+    jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) (p0 :: p1 :: rest) =
+      [s1, scanMid (dangerStep 0 p0) p1] ++
+        ((scanMids 0 (p0 :: p1 :: rest)).map flipSym).drop 2 := by
+  have hinit := jAdjLive_init p0 p1 rest
+  have hff : flipSym (flipSym (scanMid (dangerStep 0 p0) p1)) =
+      scanMid (dangerStep 0 p0) p1 := by
+    cases scanMid (dangerStep 0 p0) p1 <;> rfl
+  rw [hff] at hinit
+  have hscan : (scanMids 0 (p0 :: p1 :: rest)).map flipSym =
+      flipSym (scanMid 0 p0) ::
+        flipSym (scanMid (dangerStep 0 p0) p1) ::
+          (scanMids (dangerStep (dangerStep 0 p0) p1) rest).map flipSym := rfl
+  rw [hinit, hscan]
+  rfl
+
+/-- Joint adjusted-live invariant: consuming the cells
+of a prefix `w` of the scan outputs of `rest` from
+state `ap`, while tracking the danger state `ap` of
+the source word and the danger/output states `aa`,
+`d` of the consumed prefix, the triple `(ap, aa, d)`
+stays in `{(0,2,0), (1,2,0), (2,0,2)}` as long as
+both sources stay alive. In particular the output
+fold is never `3`: the prefix is pattern-free. The
+live transitions are `s2` from `(0,2,0)`/`(1,2,0)`
+to `(2,0,2)` and `s1` from `(2,0,2)` to `(0,2,0)`;
+every other transition kills one of the two words. -/
+theorem adj_inv_aux (ap aa d : Nat) (rest w tail : List Sym)
+    (hS : (ap = 0 ∧ aa = 2 ∧ d = 0) ∨ (ap = 1 ∧ aa = 2 ∧ d = 0) ∨
+      (ap = 2 ∧ aa = 0 ∧ d = 2))
+    (hsplit : (scanMids ap rest).map flipSym = w ++ tail)
+    (halivep : AliveFrom ap rest)
+    (halivew : AliveFrom aa w) :
+    ((scanMids aa w).map flipSym).foldl dangerStep d ≠ 3 := by
+  induction w generalizing ap aa d rest tail with
+  | nil =>
+    have h0 : (scanMids aa ([] : List Sym)) = [] := rfl
+    rw [h0]
+    rcases hS with ⟨-, -, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩
+    · rw [hd]; decide
+    · rw [hd]; decide
+    · rw [hd]; decide
+  | cons x w' ih =>
+    have hrest : rest ≠ [] := by
+      intro hnil
+      rw [hnil] at hsplit
+      have h0 : (scanMids ap []).map flipSym = ([] : List Sym) := rfl
+      rw [h0] at hsplit
+      cases hsplit
+    obtain ⟨c, rest', hr⟩ : ∃ c rest', rest = c :: rest' := by
+      cases rest with
+      | nil => exact absurd rfl hrest
+      | cons c rest' => exact ⟨c, rest', rfl⟩
+    rw [hr] at hsplit halivep
+    have hhead : (scanMids ap (c :: rest')).map flipSym =
+        flipSym (scanMid ap c) :: (scanMids (dangerStep ap c) rest').map flipSym := rfl
+    have hx : x = flipSym (scanMid ap c) := by
+      have h1 : flipSym (scanMid ap c) :: (scanMids (dangerStep ap c) rest').map flipSym =
+          x :: (w' ++ tail) := by
+        rw [← hhead]
+        exact hsplit
+      have h2 := h1
+      simp only [List.cons.injEq] at h2
+      exact h2.1.symm
+    have hsplit' : (scanMids (dangerStep ap c) rest').map flipSym = w' ++ tail := by
+      have h1 : flipSym (scanMid ap c) :: (scanMids (dangerStep ap c) rest').map flipSym =
+          x :: (w' ++ tail) := by
+        rw [← hhead]
+        exact hsplit
+      have h2 := h1
+      simp only [List.cons.injEq] at h2
+      exact h2.2
+    obtain ⟨hstep_p, halivep'⟩ := aliveFrom_cons_inv ap c rest' halivep
+    obtain ⟨hstep_w, halivew'⟩ := aliveFrom_cons_inv aa x w' halivew
+    have hnew_of : ∀ (ap aa d : Nat) (c x : Sym),
+        (ap = 0 ∧ aa = 2 ∧ d = 0) ∨ (ap = 1 ∧ aa = 2 ∧ d = 0) ∨
+          (ap = 2 ∧ aa = 0 ∧ d = 2) →
+        x = flipSym (scanMid ap c) →
+        dangerStep ap c ≤ 2 → dangerStep aa x ≤ 2 →
+        (dangerStep ap c = 0 ∧ dangerStep aa x = 2 ∧
+            dangerStep d (flipSym (scanMid aa x)) = 0) ∨
+          (dangerStep ap c = 1 ∧ dangerStep aa x = 2 ∧
+            dangerStep d (flipSym (scanMid aa x)) = 0) ∨
+          (dangerStep ap c = 2 ∧ dangerStep aa x = 0 ∧
+            dangerStep d (flipSym (scanMid aa x)) = 2) := by
+      intro ap aa d c x hS3 hx3 hsp hsw
+      rcases hS3 with ⟨hap, haa, hd⟩ | ⟨hap, haa, hd⟩ | ⟨hap, haa, hd⟩
+      · rw [hx3] at hsw
+        rw [hap] at hsp hsw
+        rw [haa] at hsw
+        rw [hx3, hap, haa, hd]
+        cases c with
+        | s0 => simp [dangerStep] at hsp
+        | s1 => simp [dangerStep, scanMid, flipSym] at hsw
+        | s2 => decide
+      · rw [hx3] at hsw
+        rw [hap] at hsp hsw
+        rw [haa] at hsw
+        rw [hx3, hap, haa, hd]
+        cases c with
+        | s0 => simp [dangerStep] at hsp
+        | s1 => decide
+        | s2 => simp [dangerStep, scanMid, flipSym] at hsw
+      · rw [hx3] at hsw
+        rw [hap] at hsp hsw
+        rw [haa] at hsw
+        rw [hx3, hap, haa, hd]
+        cases c with
+        | s0 => simp [dangerStep] at hsp
+        | s1 => decide
+        | s2 => simp [dangerStep] at hsp
+    have hgoal : ((scanMids (dangerStep aa x) w').map flipSym).foldl dangerStep
+        (dangerStep d (flipSym (scanMid aa x))) ≠ 3 :=
+      ih (dangerStep ap c) (dangerStep aa x)
+        (dangerStep d (flipSym (scanMid aa x))) rest' tail
+        (hnew_of ap aa d c x hS hx hstep_p hstep_w) hsplit' halivep' halivew'
+    have hfold : ((scanMids aa (x :: w')).map flipSym).foldl dangerStep d =
+        ((scanMids (dangerStep aa x) w').map flipSym).foldl dangerStep
+          (dangerStep d (flipSym (scanMid aa x))) := rfl
+    rw [hfold]
+    exact hgoal
+
+
+
+/-- `A[1] = s1` branch is pattern-free: if `pre`
+begins `[s1, s1]` and is a prefix of
+`jAdjLive init p` with `p` alive, then the output
+fold of `pre` is never `3`. `pre[1] = A[1]` pins
+`scanMid (dangerStep 0 p0) p1 = s1`, which forces
+`p` to start `[s1, s2]` or `[s2, s1]`, so the tail
+scan starts in state `1` or `0`; with the prefix
+scan state `2` and output fold `0` that is exactly
+the initial invariant state of `adj_inv_aux`, whose
+three-state invariant then keeps the output fold
+away from `3`. -/
+theorem pattern_free_of_adjLive_A1_s1 (p pre : List Sym)
+    (hzp : ∀ c ∈ p, c ≠ s0)
+    (halivep : AliveFrom 0 p)
+    (halivepre : AliveFrom 0 pre)
+    (hsplit : ∃ post, jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ post)
+    (hpre2 : ∃ u, pre = s1 :: s1 :: u) :
+    (adRun 0 0 pre).2 ≠ 3 := by
+  obtain ⟨post, hpost⟩ := hsplit
+  obtain ⟨u, hu⟩ := hpre2
+  have hlenA : (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).length = p.length :=
+    jAdjLive_length _ _
+  have hlen2 : 2 ≤ p.length := by
+    have h1 := congrArg List.length hpost
+    rw [hlenA, hu] at h1
+    simp only [List.length_append, List.length_cons] at h1
+    omega
+  obtain ⟨p0, p1, rest, hp⟩ : ∃ p0 p1 rest, p = p0 :: p1 :: rest := by
+    cases p with
+    | nil => simp at hlen2
+    | cons p0 p =>
+      cases p with
+      | nil => simp at hlen2
+      | cons p1 rest => exact ⟨p0, p1, rest, rfl⟩
+  have hAform : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) (p0 :: p1 :: rest) =
+      [s1, scanMid (dangerStep 0 p0) p1] ++
+        ((scanMids 0 (p0 :: p1 :: rest)).map flipSym).drop 2 :=
+    adjLive_two_cells_append p0 p1 rest
+  have hpost' : jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) (p0 :: p1 :: rest) =
+      s1 :: s1 :: (u ++ post) := by
+    rw [← hp]
+    rw [hpost, hu]
+    rfl
+  have hcons : [s1, scanMid (dangerStep 0 p0) p1] ++
+      ((scanMids 0 (p0 :: p1 :: rest)).map flipSym).drop 2 =
+      s1 :: s1 :: (u ++ post) := by
+    rw [← hAform]
+    exact hpost'
+  have hm : scanMid (dangerStep 0 p0) p1 = s1 := by
+    have h := congrArg (fun l => (l.drop 1).head?) hcons
+    simp at h
+    exact h
+  have htail : ((scanMids 0 (p0 :: p1 :: rest)).map flipSym).drop 2 = u ++ post := by
+    have h := congrArg (fun l => l.drop 2) hcons
+    simpa using h
+  have hp0 : p0 ≠ s0 := hzp p0 (by rw [hp]; simp)
+  have hp1 : p1 ≠ s0 := hzp p1 (by rw [hp]; simp)
+  have ha2 : dangerStep (dangerStep 0 p0) p1 = 0 ∨
+      dangerStep (dangerStep 0 p0) p1 = 1 := by
+    cases p0 with
+    | s0 => exact absurd rfl hp0
+    | s1 =>
+      cases p1 with
+      | s0 => exact absurd rfl hp1
+      | s1 => simp [dangerStep, scanMid, flipSym] at hm
+      | s2 => exact Or.inr rfl
+    | s2 =>
+      cases p1 with
+      | s0 => exact absurd rfl hp1
+      | s1 => exact Or.inl rfl
+      | s2 => simp [dangerStep, scanMid, flipSym] at hm
+  have haliveRest : AliveFrom (dangerStep (dangerStep 0 p0) p1) rest := by
+    have h := halivep
+    rw [hp] at h
+    obtain ⟨-, h1⟩ := aliveFrom_cons_inv 0 p0 (p1 :: rest) h
+    obtain ⟨-, h2⟩ := aliveFrom_cons_inv _ p1 rest h1
+    exact h2
+  have haliveu : AliveFrom 2 u := by
+    have h := halivepre
+    rw [hu] at h
+    obtain ⟨-, h1⟩ := aliveFrom_cons_inv 0 s1 (s1 :: u) h
+    obtain ⟨-, h2⟩ := aliveFrom_cons_inv _ s1 u h1
+    have e1 : dangerStep 0 s1 = 1 := rfl
+    have e2 : dangerStep 1 s1 = 2 := rfl
+    rw [e1] at h2
+    rw [e2] at h2
+    exact h2
+  have hS : (dangerStep (dangerStep 0 p0) p1 = 0 ∧ 2 = 2 ∧ 0 = 0) ∨
+      (dangerStep (dangerStep 0 p0) p1 = 1 ∧ 2 = 2 ∧ 0 = 0) ∨
+      (dangerStep (dangerStep 0 p0) p1 = 2 ∧ 2 = 0 ∧ 0 = 2) := by
+    rcases ha2 with h0 | h1
+    · exact Or.inl ⟨h0, rfl, rfl⟩
+    · exact Or.inr (Or.inl ⟨h1, rfl, rfl⟩)
+  have hkey := adj_inv_aux (dangerStep (dangerStep 0 p0) p1) 2 0 rest u post
+    hS htail haliveRest haliveu
+  have hout : (adRun 0 0 pre).2 = ((scanMids 2 u).map flipSym).foldl dangerStep 0 := by
+    rw [adRun_snd, hu]
+    have hsc : scanMids 0 (s1 :: s1 :: u) = [s1, s2] ++ scanMids 2 u := rfl
+    rw [hsc, List.map_append, List.foldl_append]
+    rfl
+  rw [hout]
+  exact hkey
+
+
 end WilyCoyote.Solved
