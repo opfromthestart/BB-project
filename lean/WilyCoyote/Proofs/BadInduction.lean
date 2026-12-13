@@ -1938,4 +1938,40 @@ theorem collapsed_ok_of_tail_ends_s2s2' (x : Sym) (t0 : List Sym) :
       simp only [List.length_cons] at hlen
       omega
 
+/-- Deadcopy ticks copy the tail verbatim after the adjusted
+live outputs, so a two-cell tail ending is preserved by the
+tick (the endings invariant for the orbit induction). -/
+theorem tickWord_ends_of_deadcopy (p : List Sym) (y x a b : Sym)
+    (t0 : List Sym)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hp2 : 2 ≤ p.length) :
+    ∃ u, tickWord (p ++ y :: x :: (t0 ++ [a, b])) = u ++ [a, b] := by
+  obtain ⟨u1, v, t1, hp_eq⟩ : ∃ u v t1, p = u :: v :: t1 := by
+    cases p with
+    | nil => simp at hp2
+    | cons c1 p1 =>
+      cases p1 with
+      | nil => simp at hp2
+      | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+  have houts : ∃ o1 o2 O', (scanMids 0 p).map flipSym = o1 :: o2 :: O' := by
+    rw [hp_eq]
+    exact ⟨flipSym (scanMid 0 u1),
+      flipSym (scanMid (dangerStep 0 u1) v),
+      (scanMids (dangerStep (dangerStep 0 u1) v) t1).map flipSym, rfl⟩
+  obtain ⟨o1, o2, O', hO⟩ := houts
+  refine ⟨s1 :: flipSym o2 :: (O' ++
+    [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++ t0), ?_⟩
+  unfold tickWord
+  rw [show visitWord (p ++ y :: x :: (t0 ++ [a, b])) =
+      visitAux 0 (p ++ y :: x :: (t0 ++ [a, b])) from rfl,
+    visitAux_deadcopy_shape 0 p y x (t0 ++ [a, b]) hp hd, hO]
+  show cStep (o1 :: o2 :: (O' ++
+    [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++
+      (t0 ++ [a, b]))) = _
+  show s1 :: flipSym o2 :: (O' ++
+    [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x] ++
+      (t0 ++ [a, b])) = _
+  simp [List.append_assoc]
+
 end WilyCoyote.Solved
