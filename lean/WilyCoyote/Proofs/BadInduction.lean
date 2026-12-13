@@ -4546,4 +4546,181 @@ theorem inv3_tickWord_of_deadcopy_fold3 (p : List Sym) (y x : Sym)
     rw [hfold3] at hfold2u
     exact absurd hfold2u (by decide)
 
+/-- `Inv3` for fp1nohit ticks with tail length `≤ 2`:
+`Tw = [s1,s1,s1] ++ ([s1,flipSym x] ++ t)` concretely,
+and a finite check on the cells shows no violation. -/
+theorem inv3_tickWord_fp1nohit_small (x : Sym) (t : List Sym)
+    (hx : x ≠ s0)
+    (hz : ∀ z ∈ [s1, s2, s1] ++ s2 :: x :: t, z ≠ s0)
+    (ht2 : t.length ≤ 2) :
+    ∀ (u : List Sym) (a b c : Sym),
+      tickWord ([s1, s2, s1] ++ s2 :: x :: t) = u ++ [a, b, c] →
+      u.foldl dangerStep 0 = 2 → a ≠ s2 := by
+  have hshape := tickWord_fp1_nohit_shape x t hx
+  intro u a b c hu hf ha2
+  subst ha2
+  rw [hshape] at hu
+  have hu2 : u = ([s1, s1, s1] ++ ([s1, flipSym x] ++ t)).take u.length := by
+    rw [hu]
+    exact List.take_left.symm
+  have hd2 : [s2, b, c] =
+      ([s1, s1, s1] ++ ([s1, flipSym x] ++ t)).drop u.length := by
+    rw [hu]
+    exact List.drop_left.symm
+  have hlen : u.length + 3 = 5 + t.length := by
+    have h1 := congrArg List.length hu
+    simp only [List.length_append, List.length_cons, List.length_nil] at h1
+    omega
+  rw [hu2] at hf
+  cases t with
+  | nil =>
+    simp only [List.length_nil] at hlen
+    cases x with
+    | s0 => exact absurd rfl hx
+    | s1 =>
+      have e : u.length = 2 := by omega
+      rw [e] at hf hd2
+      first
+        | exact absurd hf (by decide)
+        | have hhead := congrArg List.head? hd2
+          simp at hhead
+    | s2 =>
+      have e : u.length = 2 := by omega
+      rw [e] at hf hd2
+      first
+        | exact absurd hf (by decide)
+        | have hhead := congrArg List.head? hd2
+          simp at hhead
+  | cons c1 r =>
+    cases r with
+    | nil =>
+      simp only [List.length_cons, List.length_nil] at hlen
+      have hc1 : c1 ≠ s0 := by
+        apply hz
+        simp
+      cases c1 with
+      | s0 => exact absurd rfl hc1
+      | s1 =>
+        cases x with
+        | s0 => exact absurd rfl hx
+        | s1 =>
+          have e : u.length = 3 := by omega
+          rw [e] at hf hd2
+          first
+            | exact absurd hf (by decide)
+            | have hhead := congrArg List.head? hd2
+              simp at hhead
+        | s2 =>
+          have e : u.length = 3 := by omega
+          rw [e] at hf hd2
+          first
+            | exact absurd hf (by decide)
+            | have hhead := congrArg List.head? hd2
+              simp at hhead
+      | s2 =>
+        cases x with
+        | s0 => exact absurd rfl hx
+        | s1 =>
+          have e : u.length = 3 := by omega
+          rw [e] at hf hd2
+          first
+            | exact absurd hf (by decide)
+            | have hhead := congrArg List.head? hd2
+              simp at hhead
+        | s2 =>
+          have e : u.length = 3 := by omega
+          rw [e] at hf hd2
+          first
+            | exact absurd hf (by decide)
+            | have hhead := congrArg List.head? hd2
+              simp at hhead
+    | cons c2 r2 =>
+      cases r2 with
+      | cons c3 r3 =>
+        simp at ht2
+      | nil =>
+        simp only [List.length_cons, List.length_nil] at hlen
+        have hc1 : c1 ≠ s0 := by
+          apply hz
+          simp
+        have hc2 : c2 ≠ s0 := by
+          apply hz
+          simp
+        cases c1 with
+        | s0 => exact absurd rfl hc1
+        | s1 =>
+          cases c2 with
+          | s0 => exact absurd rfl hc2
+          | s1 =>
+            cases x with
+            | s0 => exact absurd rfl hx
+            | s1 =>
+              have e : u.length = 4 := by omega
+              rw [e] at hf hd2
+              first
+                | exact absurd hf (by decide)
+                | have hhead := congrArg List.head? hd2
+                  simp at hhead
+            | s2 =>
+              have e : u.length = 4 := by omega
+              rw [e] at hf hd2
+              first
+                | exact absurd hf (by decide)
+                | have hhead := congrArg List.head? hd2
+                  simp at hhead
+          | s2 =>
+            cases x with
+            | s0 => exact absurd rfl hx
+            | s1 =>
+              have e : u.length = 4 := by omega
+              rw [e] at hf hd2
+              first
+                | exact absurd hf (by decide)
+                | have hhead := congrArg List.head? hd2
+                  simp at hhead
+            | s2 =>
+              have e : u.length = 4 := by omega
+              rw [e] at hf hd2
+              first
+                | exact absurd hf (by decide)
+                | have hhead := congrArg List.head? hd2
+                  simp at hhead
+        | s2 =>
+          cases c2 with
+          | s0 => exact absurd rfl hc2
+          | s1 =>
+            cases x with
+            | s0 => exact absurd rfl hx
+            | s1 =>
+              have e : u.length = 4 := by omega
+              rw [e] at hf hd2
+              first
+                | exact absurd hf (by decide)
+                | have hhead := congrArg List.head? hd2
+                  simp at hhead
+            | s2 =>
+              have e : u.length = 4 := by omega
+              rw [e] at hf hd2
+              first
+                | exact absurd hf (by decide)
+                | have hhead := congrArg List.head? hd2
+                  simp at hhead
+          | s2 =>
+            cases x with
+            | s0 => exact absurd rfl hx
+            | s1 =>
+              have e : u.length = 4 := by omega
+              rw [e] at hf hd2
+              first
+                | exact absurd hf (by decide)
+                | have hhead := congrArg List.head? hd2
+                  simp at hhead
+            | s2 =>
+              have e : u.length = 4 := by omega
+              rw [e] at hf hd2
+              first
+                | exact absurd hf (by decide)
+                | have hhead := congrArg List.head? hd2
+                  simp at hhead
+
 end WilyCoyote.Solved
