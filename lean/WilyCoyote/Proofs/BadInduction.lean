@@ -5639,4 +5639,172 @@ theorem notBad_tickWord_of_deadcopy_ae3_hreg_iter (n : Nat)
   exact not_badConfig_tickWord_of_deadcopy_ae3 p y x t hz hp hd hp2 hae3 hreg
 
 
+/-- Final wiring: WC‑112 (`Targets.CounterSafe`) from
+the ten orbit tail properties only — the two `Inv3`
+tail properties, the ae=3 first-hit reg disjunction,
+the ae=1 tail facts, and the fp1nohit tail facts.
+All dispatcher gaps are discharged by the assembled
+closers. -/
+theorem counterSafe_of_tail_props
+    (hsmall : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → t ≠ [] →
+      t.length ≤ 2 →
+      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 = 3 ∨
+        p = [s1, s2, s1])
+    (hTtail : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 → 3 ≤ t.length →
+      (jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p).foldl dangerStep 0 ≠ 3 →
+      ¬ (p = [s1, s1] ∧ x = s1) →
+      ∀ (t0 : List Sym) (a b c : Sym), t = t0 ++ [a, b, c] →
+        t0.foldl dangerStep
+          ((jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p ++
+            [flipSym (scanLast (p.foldl dangerStep 0) y), flipSym x]).foldl
+              dangerStep 0) = 2 → a ≠ s2)
+    (hreg3 : ∀ (n : Nat) (p : List Sym) (y x : Sym) (t : List Sym),
+      tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+      dangerStep (p.foldl dangerStep 0) y = 3 →
+      (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3 →
+      ∀ (pre : List Sym) (z : Sym) (post : List Sym)
+        (o1 o2 : Sym) (O' : List Sym),
+        jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = pre ++ z :: post →
+        dangerStep (pre.foldl dangerStep 0) z = 3 →
+        (∀ u v w, jAdjLive (0, 0, 0, 0, 0, 0, false, 0, 0) p = u ++ v :: w →
+          dangerStep (u.foldl dangerStep 0) v = 3 → pre.length ≤ u.length) →
+        (scanMids 0 pre).map flipSym = o1 :: o2 :: O' →
+        ∀ (x' : Sym) (t' : List Sym),
+          post ++ ([flipSym (scanLast (p.foldl dangerStep 0) s2),
+              flipSym x] ++ t) = x' :: t' →
+          (((O' ++
+            [flipSym (scanLast (pre.foldl dangerStep 0) z), flipSym x'] ++
+              t').foldl dangerStep (dangerStep 1 (flipSym o2))) ≠ 2 ∨
+            (∃ u s, Kills s ∧ t' = u ++ s)))
+    (h11tail : ∀ (n : Nat) (x : Sym) (t : List Sym),
+      tickIter n = [s1, s1] ++ s2 :: x :: t →
+      (x = s1 → ∃ t', t = s1 :: t' ∧ t'.foldl dangerStep 1 ≠ 2) ∧
+      (x = s2 → ∃ t', t = s2 :: t') ∧
+      (∀ (t' : List Sym), t = s2 :: t' → x = s2 →
+        ∀ (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+          (o1' o2' : Sym) (O'' : List Sym),
+          ([s1, s2, s1, s1, s2] ++ t') = p' ++ y' :: x' :: t'' →
+          AliveFrom 0 p' →
+          dangerStep (p'.foldl dangerStep 0) y' = 3 →
+          (scanMids 0 p').map flipSym = o1' :: o2' :: O'' →
+          ((O'' ++ [flipSym (scanLast (p'.foldl dangerStep 0) y'),
+            flipSym x'] ++ t'').foldl dangerStep
+              (dangerStep 1 (flipSym o2'))) ≠ 2 ∨
+            ∃ u s, Kills s ∧ t'' = u ++ s))
+    (hfp : ∀ (n : Nat) (x : Sym) (t : List Sym),
+      tickIter n = [s1, s2, s1] ++ s2 :: x :: t →
+      (∃ t', t = s1 :: t') ∧
+      (∀ (t' : List Sym), t = s1 :: t' → x = s1 →
+        ∀ (p' : List Sym) (y' x' : Sym) (t'' : List Sym)
+          (o1' o2' : Sym) (O'' : List Sym),
+          ([s1, s1, s1, s1, s2, s1] ++ t') = p' ++ y' :: x' :: t'' →
+          AliveFrom 0 p' →
+          dangerStep (p'.foldl dangerStep 0) y' = 3 →
+          (scanMids 0 p').map flipSym = o1' :: o2' :: O'' →
+          ((O'' ++ [flipSym (scanLast (p'.foldl dangerStep 0) y'),
+            flipSym x'] ++ t'').foldl dangerStep
+              (dangerStep 1 (flipSym o2'))) ≠ 2 ∨
+            ∃ u s, Kills s ∧ t'' = u ++ s) ∧
+      (∀ (t' : List Sym), t = s1 :: t' → x = s2 →
+        ∀ (bs : List Sym) (x'' : Sym) (t'' : List Sym),
+          [s1, s1] ++ (s1 :: t') = bs ++ s2 :: x'' :: t'' →
+          (([s1, s1, s1] ++ bs).foldl dangerStep 0) = 2 →
+          (((s1 :: flipSym x'' :: t'').foldl dangerStep 2)) = 2 →
+          (∃ u s, Kills s ∧ t'' = u ++ s))) :
+    Targets.CounterSafe := by
+  have key : ∀ n, (∀ k, k ≤ n → ¬ BadConfig (tickIter k)) ∧
+      ∀ (u : List Sym) (a b c : Sym),
+        tickIter n = u ++ [a, b, c] → u.foldl dangerStep 0 = 2 → a ≠ s2 := by
+    intro n
+    induction n with
+    | zero =>
+      refine ⟨?_, ?_⟩
+      · intro k hk
+        have hk0 : k = 0 := by omega
+        subst hk0
+        exact not_badConfig_start
+      · intro u a b c hu hf _
+        have hulen : u.length = 0 := by
+          have h1 := congrArg List.length hu
+          have hlen0 : (tickIter 0).length = 3 := rfl
+          simp only [List.length_append, List.length_cons, List.length_nil] at h1
+          omega
+        cases u with
+        | nil =>
+          simp at hf
+        | cons d u1 =>
+          simp at hulen
+    | succ n ih =>
+      obtain ⟨Hn, hInv3n⟩ := ih
+      have hAe3' : ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+          tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+          dangerStep (p.foldl dangerStep 0) y = 3 →
+          (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 3 →
+          ¬ BadConfig (tickWord (tickIter n)) :=
+        fun p y x t hw hp hd hae3 =>
+          notBad_tickWord_of_deadcopy_ae3_hreg_iter n Hn p y x t hw hp hd hae3
+            (hreg3 n p y x t hw hp hd hae3)
+      have hOneOne' : ∀ (t : List Sym) (x : Sym),
+          tickIter n = [s1, s1] ++ s2 :: x :: t →
+          ¬ BadConfig (tickWord (tickIter n)) := by
+        intro t x hw
+        obtain ⟨h1, h2, h3⟩ := h11tail n x t hw
+        exact notBad_tickWord_of_deadcopy_one_one_full_iter n x t hw
+          (fun t' ht' hx1 => by
+            obtain ⟨t'', ht''eq, hreg⟩ := h1 hx1
+            have h : t' = t'' := by
+              have hinj := ht'.symm.trans ht''eq
+              simp only [List.cons.injEq] at hinj
+              exact hinj.2
+            rw [h]
+            exact hreg)
+          h3
+          (fun hx1 => by
+            obtain ⟨t', ht'eq, -⟩ := h1 hx1
+            exact ⟨t', ht'eq⟩)
+          (fun hx2 => h2 hx2)
+      have hFp11' : ∀ (x : Sym) (t : List Sym),
+          tickIter n = [s1, s2, s1] ++ s2 :: x :: t →
+          ¬ BadConfig (tickWord (tickIter n)) := by
+        intro x t hw
+        obtain ⟨hhead, h1, h2⟩ := hfp n x t hw
+        have hz : ∀ z ∈ t, z ≠ s0 := by
+          intro z hzm
+          apply tickIter_zeroFree n
+          rw [hw]
+          simp only [List.mem_append, List.mem_cons]
+          exact Or.inr (Or.inr (Or.inr hzm))
+        exact notBad_tickWord_of_deadcopy_fp1nohit_full_iter n x t hw hz
+          hhead h1 h2
+      have hnb : ¬ BadConfig (tickIter (n + 1)) :=
+        notBad_succ_of_deadcopy_residue n Hn
+          (fun p y x t hw hp hd =>
+            hres_dispatcher n Hn hInv3n hAe3' hOneOne' hFp11'
+              p y x t hw hp hd)
+      have hsafe : ∀ k, k ≤ n → ¬ Dangerous (tickIter k) :=
+        fun k hk =>
+          (tickIter_safe_of_notBad_le k
+            (fun j hj => Hn j (Nat.le_trans hj hk))).2.1
+      have hnd : ¬ Dangerous (tickIter n) := hsafe n (Nat.le_refl n)
+      have hlen3 : 3 ≤ (tickIter n).length := tickIter_length_ge_three n hsafe
+      have hhead : ∃ r, tickIter n = s1 :: r :=
+        (tickIter_safe_of_notBad_le n Hn).2.2.2
+      have hstep := inv3_tickWord_step (tickIter n) hnd hlen3
+        (tickIter_zeroFree n) hhead (hsmall n) (hTtail n)
+      refine ⟨?_, ?_⟩
+      · intro k hk
+        by_cases hkn : k ≤ n
+        · exact Hn k hkn
+        · have hkn' : k = n + 1 := by omega
+          subst hkn'
+          exact hnb
+      · intro u a b c hu hf ha2
+        exact hstep u a b c hu hf ha2
+  exact counterSafe_of_notBad (fun n => (key n).1 n (Nat.le_refl n))
+
+
 end WilyCoyote.Solved
