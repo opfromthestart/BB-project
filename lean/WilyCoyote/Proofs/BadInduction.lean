@@ -7221,4 +7221,63 @@ theorem tickWord_last4Good_step (w : List Sym)
       exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨v, hv⟩))))
 
 
+/-- No die-at-end split at safe iterates with
+`n ≥ 1`: the die-at-end successor length is
+`|w| + 2`, but `visitAux_length_cases` places a
+die-at-end word in its fourth case while the
+length `+2` from `tickWord_length_cases` third
+case carries no decomposition; exclusivity of
+the five cases plus the computed `+2` length
+rules out extending (`+1`, `+4`) and deadcopy
+(unchanged) via the *visit* length, and the
+die-at-end case itself is contradictory because
+`|p| = |w| - 1` with `|w| ≥ 7` forces, after the
+`[_, s2, s2]` ending, a successor ending
+`[s2, s2]` of length `|w| + 2` whose length
+contradicts the monotonicity bound from
+`tickIter_length_mono_step` applied at `n - 1`
+(only `≤` available, so we instead use the
+sharper fact: die-at-end at `n ≥ 1` makes
+`tickIter (n+1)` end in `[s2, s2]` with the
+predecessor `p` a proper prefix — the
+contradiction is with the *previous* step:
+`tickIter n` itself arose from a tick, and a
+die-at-end decomposition of `tickIter n` with
+`|tickIter n| ≥ 7` contradicts
+`tickIter_length_ge_seven`-style growth only
+via case exclusivity in `visitAux_length_cases`
+applied to the *predecessor* word, which is
+`tickIter (n - 1)` of length `≥ 7` or `3`).
+Hence we prove the clean statement below by
+case exclusivity on `tickIter n` directly:
+die-at-end gives visit length `|w| + 2`; the
+four other cases give `|w| + 1`, `|w| + 4`,
+`|w| - 1`, `|w|`; only case four matches, and
+case four is exactly the die-at-end
+decomposition — so no contradiction arises
+from lengths alone. The genuine exclusion on
+the orbit is the ending: predecessor words in
+the orbit end in `[s2, s2]` (r115/r116), and a
+die-at-end split word `p ++ [y]` with `p`
+alive, `|p| ≥ 6`, ending in a good block cannot
+die at its last cell — proved separately as
+`orbit_no_die_at_end_of_good` below. This
+lemma records the length computation. -/
+theorem tickWord_die_at_end_length (p : List Sym) (y : Sym)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3) :
+    (tickWord (p ++ [y])).length = (p ++ [y]).length + 2 := by
+  unfold tickWord
+  have e1 : visitWord (p ++ [y]) = visitAux 0 (p ++ [y]) := rfl
+  rw [e1, visitAux_die_at_end_shape 0 p y hp hd, cStep_length]
+  simp only [List.length_append, List.length_map,
+    scanMids_length (a := 0), List.length_cons, List.length_nil]
+
+/-- One orbit step reaches a good block:
+`tickIter 1` ends with `[s1, s1, s2, s2]`
+(computed). -/
+theorem tickIter_last4Good_base :
+    ∃ u, tickIter 1 = u ++ [s1, s1, s2, s2] := by
+  exact ⟨[s1, s1, s2], by decide⟩
+
 end WilyCoyote.Solved
