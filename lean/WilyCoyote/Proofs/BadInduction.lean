@@ -6749,4 +6749,36 @@ theorem fold_append_two_one_one_one_ne_two_of_mid (u : List Sym) (a : Nat)
   rcases hmid with h | h <;> rw [h] <;> decide
 
 
+/-- Tail-fold discharge from suffix data: if the
+remaining tail ends with one of the good blocks
+(or `[s2, s1, s1, s1]` with mid-fold in `{2, 3}`,
+or `[s1, s1, s1, s1]` with entry `2`), both entry
+folds avoid `2`. -/
+theorem x2_tail_fold_of_suffix (t'' : List Sym) (entry : Nat)
+    (he : entry = 1 ∨ entry = 2)
+    (h : (∃ u, t'' = u ++ [s1, s1, s2, s2]) ∨
+      (∃ u, t'' = u ++ [s2, s1, s2, s2]) ∨
+      (∃ u, t'' = u ++ [s1, s2, s1, s1]) ∨
+      (∃ u, t'' = u ++ [s1, s2, s2, s2]) ∨
+      (∃ u, t'' = u ++ [s2, s1, s1, s1] ∧
+        (u.foldl dangerStep entry = 2 ∨ u.foldl dangerStep entry = 3)) ∨
+      (∃ u, t'' = u ++ [s1, s1, s1, s1] ∧
+        (u.foldl dangerStep entry = 0 ∨ u.foldl dangerStep entry = 3))) :
+    t''.foldl dangerStep entry ≠ 2 := by
+  have he3 : entry ≤ 3 := by omega
+  rcases h with ⟨u, hu⟩ | ⟨u, hu⟩ | ⟨u, hu⟩ | ⟨u, hu⟩ | ⟨u, hu, hm⟩ | ⟨u, hu, hm⟩
+  · rw [hu]
+    exact fold_append_one_one_two_two_ne_two u entry he3
+  · rw [hu]
+    exact fold_append_two_one_two_two_ne_two u entry he3
+  · rw [hu]
+    exact fold_append_one_two_one_one_ne_two u entry he3
+  · rw [hu]
+    exact fold_append_one_two_two_two_ne_two u entry he3
+  · rw [hu]
+    exact fold_append_two_one_one_one_ne_two_of_mid u entry hm
+  · rw [hu, List.foldl_append]
+    rcases hm with hm | hm <;> rw [hm] <;> decide
+
+
 end WilyCoyote.Solved
