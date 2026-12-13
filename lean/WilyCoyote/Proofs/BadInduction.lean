@@ -3145,4 +3145,273 @@ theorem hdeath_bundle (w : List Sym)
     | cons c2 t2 => simp at ht1
 
 
+/-- Third-from-last helper: if `w = u ++ [a,b,c]` and
+`w = v ++ [a',b',c']` then the triples agree. -/
+theorem triple_eq_of_append (w u v : List Sym) (a b c a' b' c' : Sym)
+    (h1 : w = u ++ [a, b, c]) (h2 : w = v ++ [a', b', c']) :
+    [a, b, c] = [a', b', c'] := by
+  have e1 : w.drop (w.length - 3) = [a, b, c] := by
+    rw [h1]
+    exact drop_last_eq u [a, b, c]
+  have e2 : w.drop (w.length - 3) = [a', b', c'] := by
+    rw [h2]
+    exact drop_last_eq v [a', b', c']
+  rw [e2] at e1
+  exact e1.symm
+
+/-- Extending ticks satisfy the third-from-last invariant
+`Inv3`: if the tick output ends `… a b c` with fold-state 2
+before `a`, then `a ≠ s2`. -/
+theorem inv3_tickWord_of_extending (p : List Sym) (y : Sym)
+    (hp : AliveFrom 0 p)
+    (hp2 : 2 ≤ p.length)
+    (h : dangerStep (p.foldl dangerStep 0) y = 0 ∨
+      dangerStep (p.foldl dangerStep 0) y = 1 ∨
+      dangerStep (p.foldl dangerStep 0) y = 3) :
+    ∀ (u : List Sym) (a b c : Sym),
+      tickWord (p ++ [y]) = u ++ [a, b, c] →
+      u.foldl dangerStep 0 = 2 → a ≠ s2 := by
+  obtain ⟨u1, v, t1, hp_eq⟩ : ∃ u v t1, p = u :: v :: t1 := by
+    cases p with
+    | nil => simp at hp2
+    | cons c1 p1 =>
+      cases p1 with
+      | nil => simp at hp2
+      | cons c2 p2 => exact ⟨c1, c2, p2, rfl⟩
+  have houts : ∃ o1 o2 O', (scanMids 0 p).map flipSym = o1 :: o2 :: O' := by
+    rw [hp_eq]
+    exact ⟨flipSym (scanMid 0 u1),
+      flipSym (scanMid (dangerStep 0 u1) v),
+      (scanMids (dangerStep (dangerStep 0 u1) v) t1).map flipSym, rfl⟩
+  obtain ⟨o1, o2, O', hO⟩ := houts
+  intro u a b c hTw hfold2 ha2
+  subst ha2
+  rcases h with h0 | h1 | h3
+  · -- ds = 0: fold-state 2, y = s1; Tw = adjlive ++ [s2,s2]
+    have hfoldle : p.foldl dangerStep 0 ≤ 2 :=
+      fold_le_two_of_alive p 0 (by omega) hp
+    have ha2p : p.foldl dangerStep 0 = 2 := by
+      cases hh : p.foldl dangerStep 0 with
+      | zero =>
+        rw [hh] at h0
+        cases y <;> exact absurd h0 (by decide)
+      | succ n =>
+        cases n with
+        | zero =>
+          rw [hh] at h0
+          cases y <;> exact absurd h0 (by decide)
+        | succ m =>
+          cases m with
+          | zero => rfl
+          | succ m => omega
+    have hy1 : y = s1 := by
+      rw [ha2p] at h0
+      cases y with
+      | s0 => exact absurd h0 (by decide)
+      | s1 => rfl
+      | s2 => exact absurd h0 (by decide)
+    have hform : tickWord (p ++ [y]) =
+        (s1 :: flipSym o2 :: O') ++ [s2, s2] := by
+      unfold tickWord
+      rw [visitWord_append_single_fold0 p y hp h0, hO, ha2p, hy1]
+      show cStep (o1 :: o2 :: (O' ++ [flipSym (scanLast 2 s1), s2])) = _
+      show s1 :: flipSym o2 :: (O' ++ [flipSym (scanLast 2 s1), s2]) = _
+      have e : flipSym (scanLast 2 s1) = s2 := rfl
+      rw [e]
+      simp [List.append_assoc]
+    by_cases hp3 : 3 ≤ p.length
+    · -- |p| ≥ 3: a is the last cell of adjlive, forced ≠ s2
+      have hOne : O' ≠ [] := by
+        intro hnil
+        rw [hnil] at hO
+        have hlen := congrArg List.length hO
+        simp only [List.length_map, scanMids_length, List.length_cons,
+          List.length_nil] at hlen
+        omega
+      obtain ⟨Q, xl, hQ⟩ := exists_append_singleton O' hOne
+      -- xl is the last cell of outs, hence flip (scanMid a' c')
+      obtain ⟨p', c', hp'⟩ : ∃ p' c', p = p' ++ [c'] :=
+        exists_append_singleton p (by intro hnil; rw [hnil] at hp2; simp at hp2)
+      have hp'2 : AliveFrom 0 (p' ++ [c']) := by
+        rw [← hp']
+        exact hp
+      have ha'le : (p'.foldl dangerStep 0) ≤ 2 :=
+        fold_le_two_of_alive p' 0 (by omega) (aliveFrom_of_append_left 0 p' [c'] hp'2)
+      have hds2 : dangerStep (p'.foldl dangerStep 0) c' = 2 := by
+        have e : (p' ++ [c']).foldl dangerStep 0 =
+            dangerStep (p'.foldl dangerStep 0) c' := by
+          rw [List.foldl_append]
+          rfl
+        rw [hp'] at ha2p
+        rw [e] at ha2p
+        exact ha2p
+      have hlast : xl = flipSym (scanMid (p'.foldl dangerStep 0) c') := by
+        have e1 : (scanMids 0 p).map flipSym =
+            ((scanMids 0 p').map flipSym) ++
+              [flipSym (scanMid (p'.foldl dangerStep 0) c')] := by
+          rw [hp', scanMids_append]
+          simp [scanMids]
+        have e2 : (scanMids 0 p).map flipSym =
+            (o1 :: o2 :: Q) ++ [xl] := by
+          rw [hO, hQ]
+          simp [List.append_assoc]
+        have d1 : ((scanMids 0 p).map flipSym).drop
+            (((scanMids 0 p).map flipSym).length - 1) =
+            [flipSym (scanMid (p'.foldl dangerStep 0) c')] := by
+          rw [e1]
+          exact drop_last_eq ((scanMids 0 p').map flipSym)
+            [flipSym (scanMid (p'.foldl dangerStep 0) c')]
+        have d2 : ((scanMids 0 p).map flipSym).drop
+            (((scanMids 0 p).map flipSym).length - 1) = [xl] := by
+          rw [e2]
+          exact drop_last_eq (o1 :: o2 :: Q) [xl]
+        rw [d2] at d1
+        simp at d1
+        exact d1
+      have htriple := triple_eq_of_append _ u ((s1 :: flipSym o2 :: Q) )
+        s2 b c xl s2 s2 hTw (by rw [hform, hQ]; simp [List.append_assoc])
+      simp only [List.cons.injEq] at htriple
+      obtain ⟨hxa, -, -⟩ := htriple
+      rw [hlast] at hxa
+      cases hh : p'.foldl dangerStep 0 with
+      | zero =>
+        rw [hh] at hds2
+        cases c' with
+        | s0 => exact absurd hds2 (by decide)
+        | s1 => exact absurd hds2 (by decide)
+        | s2 =>
+          rw [hh] at hxa
+          have e : flipSym (scanMid 0 s2) = s1 := rfl
+          rw [e] at hxa
+          exact absurd hxa (by decide)
+      | succ n =>
+        cases n with
+        | zero =>
+          rw [hh] at hds2
+          cases c' with
+          | s0 => exact absurd hds2 (by decide)
+          | s1 =>
+            rw [hh] at hxa
+            have e : flipSym (scanMid 1 s1) = s1 := rfl
+            rw [e] at hxa
+            exact absurd hxa (by decide)
+          | s2 => exact absurd hds2 (by decide)
+        | succ m =>
+          cases m with
+          | zero =>
+            rw [hh] at hds2
+            cases c' <;> exact absurd hds2 (by decide)
+          | succ m => omega
+    · -- |p| = 2: p = [s1,s1], Tw = [s1,s2,s2,s2], fold u = 1
+      have hp_len : p.length = 2 := by omega
+      have hpform : p = [s1, s1] := by
+        cases p with
+        | nil => simp at hp_len
+        | cons c1 p1 =>
+          cases p1 with
+          | nil => simp at hp_len
+          | cons c2 p2 =>
+            cases p2 with
+            | nil =>
+              have hfoldp : ([c1, c2]).foldl dangerStep 0 = 2 := ha2p
+              cases c1 <;> cases c2 <;>
+                first | rfl | exact absurd hfoldp (by decide)
+            | cons c3 p3 => simp at hp_len
+      have hTw' : tickWord (p ++ [y]) = [s1, s2, s2, s2] := by
+        rw [hpform] at hO
+        have e : (scanMids 0 [s1, s1]).map flipSym = [s2, s1] := by decide
+        rw [e] at hO
+        simp only [List.cons.injEq] at hO
+        obtain ⟨rfl, rfl, rfl⟩ := hO
+        rw [hform]
+        decide
+      rw [hTw'] at hTw
+      have hulen : u.length = 1 := by
+        have := congrArg List.length hTw
+        simp only [List.length_append, List.length_cons, List.length_nil] at this
+        omega
+      cases u with
+      | nil => simp at hulen
+      | cons d u1 =>
+        cases u1 with
+        | nil =>
+          simp only [List.cons_append, List.nil_append, List.cons.injEq] at hTw
+          obtain ⟨hd1, -, -, -⟩ := hTw
+          subst hd1
+          exact absurd hfold2 (by decide)
+        | cons d2 u2 =>
+          simp only [List.length_cons] at hulen
+          omega
+  · -- ds = 1: Tw[-3] = s1 from the appended block
+    have hform : tickWord (p ++ [y]) =
+        ((s1 :: flipSym o2 :: O') ++ [s2, s1]) ++ [s1, s2, s2] := by
+      unfold tickWord
+      rw [visitWord_append_single_fold1 p y hp h1, hO]
+      show cStep (o1 :: o2 :: (O' ++ [s2, s1, s1, s2, s2])) = _
+      show s1 :: flipSym o2 :: (O' ++ [s2, s1, s1, s2, s2]) = _
+      simp [List.append_assoc]
+    have htriple := triple_eq_of_append _ u ((s1 :: flipSym o2 :: O') ++ [s2, s1])
+      s2 b c s1 s2 s2 hTw hform
+    simp at htriple
+  · -- ds = 3: Tw[-3] = flip (scanLast a y) ≠ s2 in all death cases
+    have hfoldle : p.foldl dangerStep 0 ≤ 2 :=
+      fold_le_two_of_alive p 0 (by omega) hp
+    have hform : tickWord (p ++ [y]) =
+        (s1 :: flipSym o2 :: O') ++
+          [flipSym (scanLast (p.foldl dangerStep 0) y), s2, s2] := by
+      unfold tickWord
+      rw [show visitWord (p ++ [y]) = visitAux 0 (p ++ [y]) from rfl,
+        visitAux_die_at_end_shape 0 p y hp h3, hO]
+      show cStep (o1 :: o2 :: (O' ++
+        [flipSym (scanLast (p.foldl dangerStep 0) y), s2, s2])) = _
+      show s1 :: flipSym o2 :: (O' ++
+        [flipSym (scanLast (p.foldl dangerStep 0) y), s2, s2]) = _
+      simp [List.append_assoc]
+    have htriple := triple_eq_of_append _ u
+      (s1 :: flipSym o2 :: O')
+      s2 b c (flipSym (scanLast (p.foldl dangerStep 0) y)) s2 s2 hTw hform
+    simp only [List.cons.injEq] at htriple
+    obtain ⟨hxa, -, -⟩ := htriple
+    cases hh : p.foldl dangerStep 0 with
+    | zero =>
+      rw [hh] at h3
+      cases y with
+      | s0 =>
+        rw [hh] at hxa
+        have e2 : flipSym (scanLast 0 s0) = s0 := rfl
+        rw [e2] at hxa
+        exact absurd hxa (by decide)
+      | s1 => exact absurd h3 (by decide)
+      | s2 => exact absurd h3 (by decide)
+    | succ n =>
+      cases n with
+      | zero =>
+        rw [hh] at h3
+        cases y with
+        | s0 =>
+          rw [hh] at hxa
+          have e2 : flipSym (scanLast 1 s0) = s0 := rfl
+          rw [e2] at hxa
+          exact absurd hxa (by decide)
+        | s1 => exact absurd h3 (by decide)
+        | s2 => exact absurd h3 (by decide)
+      | succ m =>
+        cases m with
+        | zero =>
+          rw [hh] at h3
+          cases y with
+          | s0 =>
+            rw [hh] at hxa
+            have e2 : flipSym (scanLast 2 s0) = s0 := rfl
+            rw [e2] at hxa
+            exact absurd hxa (by decide)
+          | s1 => exact absurd h3 (by decide)
+          | s2 =>
+            rw [hh] at hxa
+            have e2 : flipSym (scanLast 2 s2) = s1 := rfl
+            rw [e2] at hxa
+            exact absurd hxa (by decide)
+        | succ m => omega
+
+
 end WilyCoyote.Solved
