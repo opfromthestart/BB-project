@@ -3550,4 +3550,38 @@ theorem inv3_tickWord_of_deadcopy_tail (p : List Sym) (y x : Sym)
   exact hT t0 a' b' c' htform hfoldt ha'a.symm
 
 
+/-- Assembly skeleton: if every deadcopy residue at every
+step is non-bad (given safety history up to that step),
+then every iterate is non-bad. -/
+theorem notBad_all_of_hres
+    (hres : ∀ (n : Nat), (∀ k, k ≤ n → ¬ BadConfig (tickIter k)) →
+      ∀ (p : List Sym) (y x : Sym) (t : List Sym),
+        tickIter n = p ++ y :: x :: t → AliveFrom 0 p →
+        dangerStep (p.foldl dangerStep 0) y = 3 →
+        ¬ BadConfig (tickWord (tickIter n))) :
+    ∀ n, ¬ BadConfig (tickIter n) :=
+  notBad_all_of_hbad_step (fun n Hbad =>
+    notBad_succ_of_deadcopy_residue n Hbad (hres n Hbad))
+
+/-- The `ae = 2` deadcopy residue at any iterate, given
+non-badness up to that iterate. -/
+theorem notBad_tickWord_of_deadcopy_ae2_iter (n : Nat)
+    (Hbad : ∀ k, k ≤ n → ¬ BadConfig (tickIter k))
+    (p : List Sym) (y x : Sym) (t : List Sym)
+    (hw : tickIter n = p ++ y :: x :: t)
+    (hp : AliveFrom 0 p)
+    (hd : dangerStep (p.foldl dangerStep 0) y = 3)
+    (hae2 : (jRun (0, 0, 0, 0, 0, 0, false, 0, 0) p).2.2.1 = 2) :
+    ¬ BadConfig (tickWord (tickIter n)) := by
+  have hhead : ∃ r, tickIter n = s1 :: r :=
+    (tickIter_safe_of_notBad_le n Hbad).2.2.2
+  have hp2 : 2 ≤ p.length :=
+    death_position_ge_two (tickIter n) (tickIter_zeroFree n) hhead p y x t hw hp hd
+  have hz : ∀ z ∈ p ++ y :: x :: t, z ≠ s0 := by
+    rw [← hw]
+    exact tickIter_zeroFree n
+  rw [hw]
+  exact not_badConfig_tickWord_of_deadcopy_ae2 p y x t hz hp hd hp2 hae2
+
+
 end WilyCoyote.Solved
